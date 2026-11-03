@@ -1,0 +1,14 @@
+{
+  "fps": 60,
+  "frames": 176,
+  "events": [
+    {
+      "frame": 30,
+      "kind": "swipe"
+    },
+    {
+      "frame": 103,
+      "kind": "swipe"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "fps": 60,
+  "frames": 180,
+  "events": [
+    {
+      "frame": 36,
+      "kind": "tap"
+    },
+    {
+      "frame": 126,
+      "kind": "tap"
+    }
+  ]
+}

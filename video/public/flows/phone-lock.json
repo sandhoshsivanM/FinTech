@@ -1,0 +1,22 @@
+{
+  "fps": 60,
+  "frames": 200,
+  "events": [
+    {
+      "frame": 24,
+      "kind": "tap"
+    },
+    {
+      "frame": 78,
+      "kind": "type"
+    },
+    {
+      "frame": 126,
+      "kind": "tap"
+    },
+    {
+      "frame": 128,
+      "kind": "unlocked"
+    }
+  ]
+}

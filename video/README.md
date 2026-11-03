@@ -1,5 +1,31 @@
 # Khazana promo video
 
+## Launch film (Oct 2026)
+
+The current promo is the launch film: a 51s 4K60 YouTube cut (`Film16x9`) and a 23s
+1080×1920 60fps Reel/Short (`Reel9x16`). It uses footage of the real app in motion,
+not stills. The storyboard and the reasoning behind it are in
+[LAUNCH-FILM.md](LAUNCH-FILM.md); the code is in `src/film/`.
+
+```bash
+(cd ../webapp && npm run build)   # the capture drives the static build
+npm run film:capture              # real interactions, frame-accurate 60fps -> public/flows/
+npm run film:sfx                  # synthesised UI sounds -> public/sfx/
+npm run film:stills Film16x9 760 1180   # review any frames -> out/stills/
+npm run film:all                  # render both cuts, normalise to -14 LUFS, poster JPEGs
+```
+
+- **Capture** (`scripts/capture-flows.mjs`): Playwright drives the app with sample
+  data on a virtual clock. Each frame advances JS timers and every CSS/WAAPI
+  animation by exactly 1/60s before the screenshot, so the footage is smooth however
+  slow the machine is. Each clip gets a `.json` of when its taps and swipes happen;
+  the film puts its sound effects on those frames.
+- **Timing**: everything is counted in bars of the music (`src/film/time.ts`), so cuts
+  land on downbeats. Change a scene's length in `FILM` / `REEL` in `src/film/Film.tsx`.
+- **Music**: CC BY 4.0, credit required where it's posted. See `public/music/CREDITS.md`.
+
+## The original 30s ad
+
 A 30-second motion-graphics ad for Khazana, written as code with [Remotion](https://www.remotion.dev) (React components rendered to video). It produces two 4K, 30fps versions:
 
 | Composition | Size | Use |

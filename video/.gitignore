@@ -1,2 +1,7 @@
 node_modules/
 out/
+# Launch-film footage: regenerate with `npm run film:capture`.
+public/flows/*.mp4
+public/frames/
+public/blender/
+public/anim/

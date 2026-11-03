@@ -10,17 +10,27 @@
     "render:9x16": "remotion render Ad9x16 out/khazana-ad-4k-9x16.mp4 --codec=h264 --crf=16",
     "render:all": "npm run render:16x9 && npm run render:9x16",
     "render:master": "remotion render Ad16x9 out/khazana-ad-4k-16x9.mov --codec=prores --prores-profile=4444",
+    "film:capture": "node scripts/capture-flows.mjs",
+    "film:sfx": "node scripts/sfx.mjs",
+    "film:stills": "node scripts/stills.mjs",
+    "film:reel": "remotion render Reel9x16 out/launch/reel-raw.mp4 --codec=h264 --crf=14 --audio-codec=aac --audio-bitrate=320k && node scripts/finish.mjs out/launch/reel-raw.mp4 out/launch/khazana-reel-9x16.mp4",
+    "film:youtube": "remotion render Film16x9 out/launch/film-raw.mp4 --scale=2 --codec=h264 --crf=16 --audio-codec=aac --audio-bitrate=320k && node scripts/finish.mjs out/launch/film-raw.mp4 out/launch/khazana-film-4k-16x9.mp4",
+    "film:all": "npm run film:reel && npm run film:youtube",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@react-three/fiber": "9.8.2",
     "@remotion/cli": "^4.0.536",
+    "@remotion/three": "4.0.536",
     "@remotion/transitions": "^4.0.536",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "remotion": "^4.0.536"
+    "remotion": "^4.0.536",
+    "three": "0.186.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
+    "@types/three": "0.186.0",
     "playwright": "^1.64.1",
     "typescript": "^7.0.2"
   }
