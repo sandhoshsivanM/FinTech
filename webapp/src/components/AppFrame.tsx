@@ -5,21 +5,27 @@ import { APP_VERSION, useApp } from '@/lib/store';
 import { VaultGate } from './VaultGate';
 import { Shell } from './Shell';
 import { AutoLock } from './AutoLock';
-import { ConfirmProvider } from './Confirm';
+import { ConfirmProvider } from '@khazana/screens/components/Confirm';
 import { usePathname, useRouter } from 'next/navigation';
-import { ErrorBoundary } from './ErrorBoundary';
+import { ErrorBoundary } from '@khazana/screens/components/ErrorBoundary';
 import { onNotificationNavigate } from '@/lib/notify';
 import { useNotificationDriver } from '@/lib/useNotificationDriver';
 import { installErrorLog } from '@/lib/errorLog';
 import { ReloadIfOutdated, UpdateBanner } from './UpdateBanner';
+import { MacSmsDriver } from './MacSmsSettings';
+import { SyncDriver } from './SyncSettings';
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const status = useApp((s) => s.status);
   const init = useApp((s) => s.init);
+  // `/demo/` only sets this tab's demo flag and reloads (app/demo/page.tsx). It
+  // must render without the gate, and must not open a vault: this page load's
+  // database is still the real one.
+  const demoEntry = /^\/demo\/?$/.test(pathname ?? '');
 
-  useEffect(() => { void init(); }, [init]);
+  useEffect(() => { if (!demoEntry) void init(); }, [init, demoEntry]);
 
   // Local-only record of uncaught errors for Settings → Report a problem.
   // Installed here, before the vault gate, so a crash on the PIN screen is
@@ -59,6 +65,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
   }, []);
 
+  if (demoEntry) return <>{children}</>;
   if (status === 'loading') {
     return <div className="min-h-screen grid place-items-center text-muted">Loading…</div>;
   }
@@ -79,6 +86,10 @@ export function AppFrame({ children }: { children: ReactNode }) {
         {/* Mounted inside the unlocked branch only: it reads decrypted records,
             which do not exist until the vault is open. */}
         <NotificationDriver />
+        {/* Mac app only, and only once switched on in Settings. */}
+        <MacSmsDriver />
+        {/* Only once sync is turned on, and only where a folder can be opened. */}
+        <SyncDriver />
         <UpdateBanner />
         <Shell>
           {/* Per-route: a screen that throws must not take the shell with it. */}

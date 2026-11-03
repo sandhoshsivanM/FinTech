@@ -17,10 +17,24 @@ export type TokenResponse = {
 };
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string | undefined, message: string) {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+    /** Seconds the server asked us to wait (429). */
+    readonly retryAfter?: number,
+  ) {
     super(message);
   }
 }
+
+/** What asking for an SMS code returns. `demo_code` appears only on a demo server that shows the code instead of texting it. */
+export type PhoneChallenge = {
+  challenge_id: string;
+  expires_in: number;
+  resend_after: number;
+  demo_code?: string;
+};
 
 type Deps = { fetch: typeof fetch; now: () => number; vault: typeof vault };
 
@@ -50,10 +64,22 @@ export class GatewayClient {
     return this.deps.fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   }
 
+  /** Like `send`, but the body is raw bytes (attachments) rather than JSON. */
+  private async sendBytes(method: string, path: string, body: Uint8Array | undefined, accessToken: string): Promise<Response> {
+    const url = `${this.baseUrl}${path}`;
+    const headers: Record<string, string> = {
+      DPoP: await createProof(await this.deviceKey(), method, url, accessToken, this.deps.now),
+      Authorization: `DPoP ${accessToken}`,
+    };
+    if (body) headers['Content-Type'] = 'application/octet-stream';
+    return this.deps.fetch(url, { method, headers, body: body ? new Blob([new Uint8Array(body)]) : undefined });
+  }
+
   private static async fail(response: Response): Promise<never> {
     const problem = await response.json().catch(() => ({}) as Record<string, unknown>);
     const code = typeof problem.error === 'string' ? problem.error : undefined;
-    throw new ApiError(response.status, code, `${response.status}${code ? ` ${code}` : ''}`);
+    const wait = Number(response.headers?.get?.('Retry-After'));
+    throw new ApiError(response.status, code, `${response.status}${code ? ` ${code}` : ''}`, Number.isFinite(wait) && wait > 0 ? wait : undefined);
   }
 
   private async keep(tokens: TokenResponse): Promise<TokenResponse> {
@@ -95,6 +121,28 @@ export class GatewayClient {
     const { challenge_id, options } = await this.challenge('/v1/auth/passkeys/assert/options');
     const assertion = await getPasskey(options);
     return this.tokenWith({ provider: 'passkey', challenge_id, assertion });
+  }
+
+  /** Texts a 6-digit code to a mobile number (+91 only for now). Answers the same whether or not the number has an account. */
+  async startPhoneSignIn(phone: string): Promise<PhoneChallenge> {
+    const response = await this.send('POST', '/v1/auth/phone/start', { phone, platform: PLATFORM });
+    if (!response.ok) return GatewayClient.fail(response);
+    return (await response.json()) as PhoneChallenge;
+  }
+
+  /** Signs in (or creates the account) with the code that was texted. Five wrong tries burn the code. */
+  async signInWithPhone(challengeId: string, code: string): Promise<TokenResponse> {
+    return this.tokenWith({ provider: 'phone', challenge_id: challengeId, code });
+  }
+
+  /**
+   * Adds a passkey to the signed-in account (Face ID / Touch ID / device PIN).
+   * The server allows it only within a few minutes of signing in.
+   */
+  async addPasskey(): Promise<void> {
+    const challenge = await this.call<{ challenge_id: string; options: Record<string, unknown> }>('POST', '/v1/auth/passkeys/register/options');
+    const attestation = await createPasskey(challenge.options);
+    await this.call('POST', '/v1/auth/passkeys/register', { challenge_id: challenge.challenge_id, attestation });
   }
 
   /**
@@ -142,6 +190,37 @@ export class GatewayClient {
       this.access = undefined;
       response = await this.send(method, path, body, await this.refresh());
     }
+    if (!response.ok) return GatewayClient.fail(response);
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+
+  /** A signed-in call whose request and response bodies are raw bytes. Returns undefined on 404. */
+  async callBytes(method: string, path: string, body?: Uint8Array): Promise<Uint8Array | undefined> {
+    let response = await this.sendBytes(method, path, body, await this.accessToken());
+    if (response.status === 401) {
+      this.access = undefined;
+      response = await this.sendBytes(method, path, body, await this.refresh());
+    }
+    if (response.status === 404) return undefined;
+    if (!response.ok) return GatewayClient.fail(response);
+    return method === 'GET' ? new Uint8Array(await response.arrayBuffer()) : undefined;
+  }
+
+  /**
+   * Proves it is you again, right now: a passkey check that returns a
+   * two-minute access token for this device. Removing a device asks for it
+   * (Devices & Keys refuses without it). The token is never kept.
+   */
+  async stepUp(): Promise<string> {
+    const challenge = await this.call<{ challenge_id: string; options: Record<string, unknown> }>('POST', '/v1/auth/step-up/options');
+    const assertion = await getPasskey(challenge.options);
+    const answer = await this.call<{ access_token: string }>('POST', '/v1/auth/step-up', { challenge_id: challenge.challenge_id, assertion });
+    return answer.access_token;
+  }
+
+  /** One call made with a fresh passkey check (see {@link stepUp}). No retry: the check is single-purpose. */
+  async callWithStepUp<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const response = await this.send(method, path, body, await this.stepUp());
     if (!response.ok) return GatewayClient.fail(response);
     return (response.status === 204 ? undefined : await response.json()) as T;
   }

@@ -17,13 +17,34 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-// The shared UI package is compiled into this app, so it is checked too.
+// The shared UI and screens packages are compiled into this app, so they are
+// checked too. `@khazana/screens` itself is allowed (ADR 0007, amended
+// 2026-10-27); a path into /webapp/ or /webapp-online/ is not.
 test('nothing imports the offline web app or opens its database', () => {
   const offline = [/from\s+['"][^'"]*\/webapp\//, /import\s*\(\s*['"][^'"]*\/webapp\//, /['"]fintech_os['"]/, /@import\s+["'][^"']*\/webapp\//];
-  const files = [...sourceFiles(join(app, 'src')), ...sourceFiles(join(repo, 'packages/ui-ts')), join(app, 'next.config.ts'), join(app, 'tsconfig.json')];
+  const files = [...sourceFiles(join(app, 'src')), ...sourceFiles(join(repo, 'packages/ui-ts')), ...sourceFiles(join(repo, 'packages/screens-ts')), join(app, 'next.config.ts'), join(app, 'tsconfig.json')];
   const hits = files.flatMap((file) =>
     offline.filter((re) => re.test(readFileSync(file, 'utf8'))).map((re) => `${file.slice(repo.length + 1)}: ${re}`),
   );
+  expect(hits).toEqual([]);
+});
+
+// The screens are shared with the offline app, which never talks to a server,
+// so the package holds no storage and no network: each app injects its own.
+test('packages/screens-ts has no storage, network or Tauri code', () => {
+  const banned = [/from\s+['"]dexie['"]/, /new\s+Dexie/, /\bindexedDB\./, /\bfetch\s*\(/, /XMLHttpRequest/, /new\s+WebSocket/, /EventSource/, /sendBeacon/, /@tauri-apps/, /plugin-http/, /fintech_os/];
+  // Screen preferences (not vault data) may use localStorage, from these files only.
+  const prefs = new Set(['src/components/DemoBadge.tsx', 'src/lib/prefs.ts', 'src/lib/useDashboardLayout.ts']);
+  const root = join(repo, 'packages/screens-ts');
+  const files = sourceFiles(join(root, 'src'));
+  expect(files.length).toBeGreaterThan(50);
+  const hits = files.flatMap((file) => {
+    const text = readFileSync(file, 'utf8');
+    const rel = file.slice(root.length + 1);
+    const found = banned.filter((re) => re.test(text)).map(String);
+    if (!prefs.has(rel) && /localStorage|sessionStorage/.test(text)) found.push('localStorage');
+    return found.map((f) => `${rel}: ${f}`);
+  });
   expect(hits).toEqual([]);
 });
 
@@ -50,4 +71,29 @@ test('Google sign-in adds only Google\'s GIS origins, and only when configured',
 test('a plain-http gateway is refused unless it is localhost', () => {
   expect(gatewayOrigin('http://localhost:5196')).toBe('http://localhost:5196');
   expect(() => gatewayOrigin('http://api.khazana.example')).toThrow(/https/);
+});
+
+// The CSP's connect-src is this site plus the gateway, img-src is self/data/blob, and fonts are
+// self-hosted. The shared screens show demo market and news data that is generated on the device,
+// so nothing in the shared code may reach for another origin: no fetch to one, no remote image,
+// stylesheet, font or script. (Plain `<a href>` links out, e.g. to a broker's site, are navigation,
+// not a request, and are listed so a new one is a conscious decision.)
+test('shared code makes no request to any other origin', () => {
+  const roots = ['packages/screens-ts/src', 'packages/ui-ts/src', 'packages/domain-ts/src', 'webapp-online/src'];
+  const remote = [
+    /fetch\s*\(\s*[`'"]https?:/, /fetch\s*\(\s*new URL/, /\b(src|srcSet)\s*=\s*\{?\s*[`'"]https?:/, /url\(\s*[`'"]?https?:/,
+    /@import\s+(url\()?\s*['"]https?:/, /new Image\(\)[^;]*https?:/, /import\(\s*['"]https?:/, /new Worker\(\s*['"]https?:/,
+  ];
+  // google.ts loads Google's sign-in script, and only when Google sign-in is configured, which is the
+  // one case headers.mjs adds to the CSP.
+  const files = roots.flatMap((r) => sourceFiles(join(repo, r))).filter((f) => !f.endsWith('webapp-online/src/lib/google.ts'));
+  const hits = files.flatMap((file) => {
+    const text = readFileSync(file, 'utf8');
+    return remote.filter((re) => re.test(text)).map((re) => `${file.slice(repo.length + 1)}: ${re}`);
+  });
+  expect(hits).toEqual([]);
+
+  // Every absolute URL in the shared screens is a link the user follows (institutions' sites).
+  const urlFiles = sourceFiles(join(repo, 'packages/screens-ts/src')).filter((f) => /https?:\/\/(?!www\.w3\.org)/.test(readFileSync(f, 'utf8')));
+  expect(urlFiles.map((f) => f.slice(repo.length + 1)).sort()).toEqual(['packages/screens-ts/src/lib/institutions.ts']);
 });

@@ -108,6 +108,11 @@ final lastAutoPostedCaptureProvider =
 /// Whether the device can auto-capture (Android only).
 final captureSupportedProvider = Provider<bool>((ref) => CaptureChannel.supported);
 
+/// Whether this build has the notification listener (false on the `share`
+/// build and off Android).
+final notificationCaptureAvailableProvider = FutureProvider<bool>(
+    (ref) => ref.watch(captureChannelProvider).isNotificationCaptureAvailable());
+
 /// Whether this build reads SMS (the `sideload` flavor) — false on Play builds
 /// and off Android.
 final smsAvailableProvider = FutureProvider<bool>(
@@ -157,6 +162,9 @@ final lastSmsCatchUpProvider = StateProvider<SmsCatchUpResult?>((ref) => null);
 /// would be recorded twice.
 final captureListenerProvider = Provider<void>((ref) {
   if (!CaptureChannel.supported) return;
+  // The shell builds before the encrypted database has finished opening; the
+  // pipeline's repositories need it, so wait (this reruns once it is open).
+  if (!ref.watch(appDatabaseProvider).hasValue) return;
   final channel = ref.watch(captureChannelProvider);
   final pipeline = ref.watch(capturePipelineProvider);
   final catchUp = ref.watch(smsCatchUpProvider);

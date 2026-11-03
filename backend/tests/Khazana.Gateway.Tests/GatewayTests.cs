@@ -26,9 +26,29 @@ public sealed class GatewayTests : IDisposable
         b.UseSetting("services:sync-api:http:0", "http://127.0.0.1:9");
         b.UseSetting("services:notification-api:http:0", "http://127.0.0.1:9");
         b.UseSetting("services:catalog-api:http:0", "http://127.0.0.1:9");
+        b.UseSetting("services:aa-api:http:0", "http://127.0.0.1:9");
+        b.UseSetting("services:credit-api:http:0", "http://127.0.0.1:9");
     });
 
     public void Dispose() => _factory.Dispose();
+
+    [Fact]
+    public async Task Calls_that_cost_money_at_a_partner_have_their_own_tight_limit()
+    {
+        using var factory = _factory.WithWebHostBuilder(b => b.UseSetting("RateLimits:Costly:PermitLimit", "2"));
+        using var client = factory.CreateClient();
+        for (var i = 0; i < 2; i++)
+        {
+            using var allowed = await client.PostAsync("/v1/aa/fetch", null, TestContext.Current.CancellationToken);
+            ((int)allowed.StatusCode).ShouldBeGreaterThanOrEqualTo(500, "forwarded");
+        }
+        using var limited = await client.PostAsync("/v1/aa/fetch", null, TestContext.Current.CancellationToken);
+        limited.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        using var credit = await client.PostAsync("/v1/credit/report", null, TestContext.Current.CancellationToken);
+        credit.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests, "one costly budget per user across partners");
+        using var list = await client.GetAsync("/v1/aa/consents", TestContext.Current.CancellationToken);
+        ((int)list.StatusCode).ShouldBeGreaterThanOrEqualTo(500, "reading is not limited by the costly policy");
+    }
 
     [Fact]
     public async Task Every_response_carries_the_security_headers()
@@ -98,6 +118,19 @@ public sealed class GatewayTests : IDisposable
     }
 
     [Fact]
+    public async Task Asking_for_an_SMS_code_has_its_own_limit_apart_from_sign_in()
+    {
+        using var factory = _factory.WithWebHostBuilder(b => b.UseSetting("RateLimits:PhoneOtp:PermitLimit", "1"));
+        using var client = factory.CreateClient();
+        using var first = await client.PostAsync(new Uri("/v1/auth/phone/start", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+        ((int)first.StatusCode).ShouldBeGreaterThanOrEqualTo(500, "forwarded to the (absent) Identity service");
+        using var second = await client.PostAsync(new Uri("/v1/auth/phone/start", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+        second.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        using var token = await client.PostAsync(new Uri("/v1/auth/token", UriKind.Relative), content: null, TestContext.Current.CancellationToken);
+        ((int)token.StatusCode).ShouldBeGreaterThanOrEqualTo(500, "the code check is under the ordinary sign-in limit");
+    }
+
+    [Fact]
     public async Task Sign_in_has_its_own_tighter_limit()
     {
         using var client = _factory.CreateClient();
@@ -116,11 +149,21 @@ public sealed class GatewayTests : IDisposable
 
     [Theory]
     [InlineData("GET", "/v1/devices/")]
+    [InlineData("PATCH", "/v1/devices/0198f0a0-0000-7000-8000-000000000000")]
+    [InlineData("POST", "/v1/auth/step-up")]
     [InlineData("DELETE", "/v1/devices/0198f0a0-0000-7000-8000-000000000000")]
     [InlineData("PUT", "/v1/keys/envelopes/recovery")]
     [InlineData("POST", "/v1/push/register")]
     [InlineData("GET", "/v1/catalog")]
     [InlineData("GET", "/v1/catalog/keys")]
+    [InlineData("GET", "/v1/aa/consents")]
+    [InlineData("DELETE", "/v1/aa/consents/0198f0a0-0000-7000-8000-000000000000")]
+    [InlineData("POST", "/v1/aa/inbox/0198f0a0-0000-7000-8000-000000000000/ack")]
+    [InlineData("POST", "/v1/aa/fetch")]
+    [InlineData("POST", "/v1/webhooks/aa")]
+    [InlineData("POST", "/v1/credit/report")]
+    [InlineData("GET", "/v1/credit/inbox")]
+    [InlineData("DELETE", "/v1/credit/consent")]
     public async Task Device_and_key_routes_are_forwarded(string method, string path)
     {
         using var client = _factory.CreateClient();

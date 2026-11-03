@@ -13,6 +13,7 @@ using Wolverine.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
+builder.Services.AddOpenApi();
 
 // Sign-in bodies are small; a passkey attestation is ~2 KB.
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024);
@@ -35,9 +36,10 @@ builder.Services.AddDbContextWithWolverineIntegration<IdentityDbContext>(o => o.
 builder.Services.AddSingleton<TokenIssuer>();
 // Every service that keeps user data, which must confirm before the user is deleted.
 builder.Services.AddSingleton(new DeletionSettings(
-    builder.Configuration.GetSection("Identity:Deletion:Services").Get<string[]>() ?? ["devices", "sync", "notification", "reporting"]));
+    builder.Configuration.GetSection("Identity:Deletion:Services").Get<string[]>() ?? ["devices", "sync", "notification", "reporting", "aa", "credit"]));
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PasskeyService>();
+builder.Services.AddScoped<PhoneOtpService>();
 builder.Services.AddHostedService<DatabaseMigrator>();
 builder.Services.AddHostedService<DeletionOverdueCheck>();
 builder.Services.AddHostedService<ChallengeCleanup>();

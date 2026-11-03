@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { ShieldCheck, Fingerprint, ShieldAlert } from 'lucide-react';
 import { APP_TAGLINE, TRUST_POINTS } from '@/lib/brand';
 import { BrandMark, WordMark } from './BrandMark';
-import { useApp } from '@/lib/store';
+import { inDemo, useApp } from '@/lib/store';
 import { cryptoAvailable } from '@/lib/crypto';
+import { openDemoVault } from '@/lib/demoVault';
+import { DemoSessionBar } from './DemoSessionBar';
 
 export function VaultGate() {
   const status = useApp((s) => s.status);
@@ -13,7 +15,9 @@ export function VaultGate() {
   const unlock = useApp((s) => s.unlock);
   const stranded = useApp((s) => s.strandedRecords);
   const setAsideStranded = useApp((s) => s.setAsideStranded);
+  const startOverForgotten = useApp((s) => s.startOverForgotten);
   const [confirmAside, setConfirmAside] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -21,6 +25,9 @@ export function VaultGate() {
 
   const isSetup = status === 'uninitialized';
   const busy = status === 'unlocking' || status === 'loading';
+  // A "Try demo" tab. Its PIN is random and never shown, so it gets no PIN
+  // field — only a way back in (after auto-lock) and a way out.
+  const demo = inDemo();
 
   /**
    * Minimum digits for a *new* PIN.
@@ -59,9 +66,9 @@ export function VaultGate() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <BrandMark size={96} priority />
-          <WordMark className="mt-5 text-[26px] text-ink" />
+          <WordMark className="mt-5 fs-26 text-ink" />
           {/* The rules either side of the tagline are from the brand lockup. */}
-          <p className="mt-2.5 flex items-center gap-3 text-[11.5px] font-semibold text-gold-ink">
+          <p className="mt-2.5 flex items-center gap-3 fs-11.5 font-semibold text-gold-ink">
             <span className="h-px w-6 bg-[var(--gold)] opacity-45" aria-hidden="true" />
             {APP_TAGLINE}
             <span className="h-px w-6 bg-[var(--gold)] opacity-45" aria-hidden="true" />
@@ -72,7 +79,7 @@ export function VaultGate() {
           {!secure && (
             <div className="mb-4 rounded-[var(--radius-card)] border border-line bg-warning-soft p-3.5 flex gap-3">
               <ShieldAlert size={16} className="shrink-0 mt-0.5 text-warning" />
-              <div className="text-[12.5px] leading-relaxed">
+              <div className="fs-12.5 leading-relaxed">
                 <b className="block text-ink">This address can&rsquo;t encrypt your vault.</b>
                 <span className="text-ink-soft">
                   Browsers only allow encryption over <b>https://</b> or on{' '}
@@ -84,7 +91,28 @@ export function VaultGate() {
               </div>
             </div>
           )}
-          {isSetup && stranded > 0 ? (
+          {demo ? (
+            <div>
+              <DemoSessionBar />
+              <h2 className="text-lg font-medium mt-4 mb-1">
+                {busy ? 'Opening the demo…' : isSetup ? 'The demo could not open' : 'The demo is locked'}
+              </h2>
+              <p className="text-sm text-ink-soft leading-relaxed">
+                {isSetup
+                  ? 'Try again, or exit the demo and use the app with your own PIN.'
+                  : 'It locked itself, as a real vault does when left alone.'}
+              </p>
+              {error && (
+                <div className="mt-3 flex items-center gap-2 text-expense text-sm"><span>⚠</span>{error}</div>
+              )}
+              <button
+                onClick={() => void openDemoVault()} disabled={busy || !secure}
+                className="focus-ring mt-5 w-full rounded-btn bg-primary text-[var(--primary-fg)] font-semibold py-3 transition-shadow duration-[250ms] hover:shadow-[var(--glow)] disabled:opacity-60"
+              >
+                {busy ? 'Working…' : 'Reopen the demo'}
+              </button>
+            </div>
+          ) : isSetup && stranded > 0 ? (
             /* Data is here but the vault row that opens it is gone. Offering
                setup would write a new salt over it, so explain instead, and
                make "start again" an explicit, non-destructive choice. */
@@ -104,7 +132,7 @@ export function VaultGate() {
               )}
               {confirmAside ? (
                 <div className="mt-5 grid gap-2">
-                  <p className="text-[12.5px] text-ink-soft">
+                  <p className="fs-12.5 text-ink-soft">
                     The old records will be kept in this browser, set aside where
                     Khazana will not open them. Do not clear this site&rsquo;s data.
                   </p>
@@ -164,11 +192,42 @@ export function VaultGate() {
               <Fingerprint size={16} /> PIN secured with PBKDF2 + AES-256
             </div>
           )}
+          {/* A forgotten PIN cannot be recovered, by design, so the only way
+              forward is a new vault. The old one is set aside, not erased. */}
+          {!isSetup && (forgot ? (
+            <div className="mt-4 grid gap-2 rounded-[var(--radius-card)] border border-line p-3.5">
+              <p className="fs-12.5 text-ink-soft leading-relaxed">
+                Your PIN is never stored, so it can&rsquo;t be reset or recovered.
+                You can start a new, empty vault instead. The current one stays in
+                this browser, still encrypted and set aside, in case you remember
+                the PIN later. Don&rsquo;t clear this site&rsquo;s data if you
+                might want it back.
+              </p>
+              <button
+                onClick={() => { setPin(''); setForgot(false); void startOverForgotten(); }}
+                className="focus-ring w-full rounded-btn border border-line-strong py-2.5 text-sm font-semibold text-ink hover:border-accent"
+              >
+                Set this vault aside and start a new one
+              </button>
+              <button onClick={() => setForgot(false)} className="focus-ring w-full rounded-btn py-2 text-sm font-semibold text-ink-soft hover:bg-fill">
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setForgot(true)} className="focus-ring mt-3 block w-full text-center fs-12.5 font-semibold text-ink-soft hover:underline">
+              Forgot your PIN?
+            </button>
+          ))}
+          {/* For reviewers: a separate vault of sample data, in its own
+              database. A plain link, so entering it is a full page load. */}
+          <a href="/demo/" className="focus-ring mt-4 block text-center fs-12.5 font-semibold text-accent hover:underline">
+            Just looking? Open the demo with sample data →
+          </a>
           </>)}
         </div>
         <ul className="mt-6 grid gap-2.5">
           {TRUST_POINTS.map((t) => (
-            <li key={t.title} className="flex items-start gap-2.5 text-[12px] leading-snug">
+            <li key={t.title} className="flex items-start gap-2.5 fs-12 leading-snug">
               <ShieldCheck size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span>
                 <b className="font-semibold text-ink">{t.title}.</b>{' '}

@@ -14,7 +14,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import { Shell } from './Shell';
-import { NAV_ITEMS, isActive } from './navConfig';
+import { NAV_ITEMS, isActive } from '@khazana/screens/components/navConfig';
 
 vi.mock('next/link', () => ({
   default: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
@@ -27,7 +27,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn(), back: vi.fn() }),
 }));
 // The tour reaches into the DOM on mount; it is not what these tests are about.
-vi.mock('./Tour', () => ({ Tour: () => null }));
+vi.mock('@khazana/screens/components/Tour', () => ({ Tour: () => null }));
 
 /**
  * The Flutter bottom bar: the four sections in `lib/core/router/nav_sections.dart`
@@ -51,6 +51,7 @@ const ALL_ROUTES = [
   // Web-only, added with the platform redesign.
   '/analytics', '/holdings', '/watchlist', '/markets', '/dividends', '/tax',
   '/news', '/alerts', '/help', '/import', '/diagnostics', '/reconcile',
+  '/capture',
 ];
 
 /** Reached from within a parent screen, so they get no nav row of their own. */

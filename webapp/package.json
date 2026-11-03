@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/write-build-id.mjs",
+    "prebuild": "node scripts/write-build-id.mjs && node scripts/codemod-font-scale.mjs --check",
     "build": "next build",
     "serve": "npx --yes serve out -l 3200",
     "start": "npm run build && npm run serve",
@@ -32,7 +32,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "lucide-react": "^1.21.0",
-    "next": "16.2.9",
+    "next": "16.4.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",

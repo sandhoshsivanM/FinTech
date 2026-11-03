@@ -2,7 +2,9 @@ package com.khazana.app
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -11,6 +13,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 /**
  * Hosts the capture channels. [KhazanaNotificationListener] (every build) and
@@ -28,6 +32,7 @@ class MainActivity : FlutterActivity() {
 
     private val sms: SmsCapture = SmsCaptureImpl
     private val io = Executors.newSingleThreadExecutor()
+    private val kdf = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var pendingPermissionResult: MethodChannel.Result? = null
 
@@ -45,9 +50,39 @@ class MainActivity : FlutterActivity() {
                 }
             })
 
+        // PIN → vault key. javax.crypto's PBKDF2 is native code; the Dart
+        // side checks it against its own implementation before trusting it.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "khazana/kdf")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "pbkdf2") return@setMethodCallHandler result.notImplemented()
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    return@setMethodCallHandler result.error("unsupported", null, null)
+                }
+                val pin = call.argument<String>("pin") ?: return@setMethodCallHandler result.error("args", null, null)
+                val salt = call.argument<ByteArray>("salt") ?: return@setMethodCallHandler result.error("args", null, null)
+                val iterations = call.argument<Int>("iterations") ?: 0
+                val keyLength = call.argument<Int>("keyLength") ?: 0
+                kdf.execute {
+                    val chars = pin.toCharArray()
+                    val spec = PBEKeySpec(chars, salt, iterations, keyLength * 8)
+                    try {
+                        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                            .generateSecret(spec).encoded
+                        main.post { result.success(key) }
+                    } catch (e: Exception) {
+                        main.post { result.error("kdf", e.message, null) }
+                    } finally {
+                        spec.clearPassword()
+                        chars.fill('\u0000')
+                    }
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "isNotificationCaptureAvailable" ->
+                        result.success(isNotificationListenerDeclared())
                     "isNotificationAccessGranted" ->
                         result.success(isNotificationAccessGranted())
                     "openNotificationAccessSettings" -> {
@@ -97,9 +132,43 @@ class MainActivity : FlutterActivity() {
         pendingPermissionResult = null
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Not on a restore: the share was already handled before the process died.
+        if (savedInstanceState == null) handleShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    /**
+     * Text shared into Khazana (Messages → Share → Khazana). Treated exactly
+     * like a captured SMS: handed to the pipeline, parsed, and the text
+     * dropped. Only the share build declares the intent filter, but handling
+     * it here is harmless everywhere.
+     */
+    private fun handleShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(MAX_SHARED_CHARS) ?: return
+        if (text.isNotBlank()) CaptureBus.emit(text, null, "sms", System.currentTimeMillis())
+        // Consumed: a rotation or a return to the app must not capture it twice.
+        intent.action = null
+    }
+
     override fun onDestroy() {
         io.shutdown()
+        kdf.shutdown()
         super.onDestroy()
+    }
+
+    /** False on the share build, whose manifest removes the listener. */
+    private fun isNotificationListenerDeclared(): Boolean = try {
+        packageManager.getServiceInfo(ComponentName(this, KhazanaNotificationListener::class.java), 0)
+        true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun isNotificationAccessGranted(): Boolean {
@@ -111,5 +180,10 @@ class MainActivity : FlutterActivity() {
         return enabled.split(":").any {
             ComponentName.unflattenFromString(it) == target
         }
+    }
+
+    private companion object {
+        /** Longer than any bank alert; the parser refuses anything over 2,000 anyway. */
+        const val MAX_SHARED_CHARS = 4000
     }
 }

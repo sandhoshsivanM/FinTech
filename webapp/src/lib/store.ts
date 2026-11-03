@@ -3,11 +3,21 @@ import { create } from 'zustand';
 import { db, persistenceState, requestPersistence, type PersistenceState } from './db';
 import { deriveKey, encryptJson, decryptJson, randomBytes, bufToB64, b64ToBuf, type Encrypted } from './crypto';
 import { BackupError } from './backupError';
+import { DEMO_DB_NAME } from './demoDbName';
+import {
+  planCaptures, staleCaptureIds, approvalRecords, rejectionRecord,
+  type CaptureInput, type CaptureOutcome, type CaptureEdits,
+} from '@khazana/screens/lib/capture';
 import { decodeBackup, encodeBackup } from './backupFormat';
 import {
   clearVault, listRecords, listRecordIds, getRecord, putRecord, deleteRecord, applyMutations,
+  applySync, listTombstones, observeStamp, userRecordCount,
   type Mutation, type ReadFailure,
 } from './repo';
+import {
+  LOCAL_ONLY_TYPES, buildBundle, decodeSyncFile, encodeSyncFile, planSync, syncFileName,
+  SyncFileError, type SyncPayload,
+} from './syncFile';
 import { D, ZERO } from '@khazana/domain/money';
 import {
   STORE, PROFILE_SCOPED, isSpending,
@@ -23,6 +33,20 @@ import Decimal from 'decimal.js';
 import { healthScore } from '@khazana/domain/health';
 import { investmentTotals } from '@khazana/domain/investmentTotals';
 import { runDiagnostics, restoreBlockers } from '@khazana/domain/diagnostics';
+
+import { uid, cashAcctId, DEFAULT_CATEGORIES } from '@khazana/screens/lib/storeHelpers';
+import { LAST_ACCOUNT_KEY } from '@khazana/screens/lib/prefs';
+import type { ThemeChoice, AccentName, KhazanaStore } from '@khazana/screens/store';
+import { ACCENTS, readingVars, type FontFamily, type TextSize } from '@khazana/domain/appearance';
+import { contraAccountFor, supersedeMutations as supersede } from '@khazana/domain/vaultWrites';
+
+// Definitions live in @khazana/screens so the shared screens and this store
+// cannot disagree; re-exported because the rest of the app imports them here.
+export { uid, cashAcctId, DEFAULT_CATEGORIES, LAST_ACCOUNT_KEY };
+
+/** The shared screens' contract: this store must satisfy it (checked at compile time). */
+export const asKhazanaStore = (s: AppState): KhazanaStore => s;
+export type { ThemeChoice, AccentName, TextSize, FontFamily };
 
 const VAULT_ID = 'default';
 
@@ -95,7 +119,7 @@ async function reclassifyInvestments(key: CryptoKey, vaultId: string): Promise<v
     await applyMutations(key, vaultId, [
       { op: 'put', type: STORE.txn, id: t.id, value: next },
       ...entryPostingMutations(vaultId, profileId, next, names, existing),
-    ]);
+    ], { preserve: true });
   }
 }
 
@@ -136,25 +160,8 @@ export async function repairPostings(key: CryptoKey, vaultId: string): Promise<v
   }
 }
 
-/**
- * Removes a record of the *other* entry kind that already holds this id.
- *
- * The add screen reuses one `editId` across its mode selector, so editing a
- * transaction and switching it to a transfer wrote a `Transfer` under the
- * transaction's id while the original `Txn` stayed in the vault. Two records
- * then shared one id and both claimed the same `<id>:dr` / `:cr` legs — the
- * entry appeared twice in the timeline and its postings described only one of
- * them. Changing kind must retire the old record, not shadow it.
- */
-export function supersedeMutations(
-  state: { txns: Txn[]; transfers: Transfer[] }, writing: string, id: string,
-): Mutation[] {
-  const other = writing === STORE.txn ? STORE.transfer : STORE.txn;
-  const exists = other === STORE.transfer
-    ? state.transfers.some((t) => t.id === id)
-    : state.txns.some((t) => t.id === id);
-  return exists ? [{ op: 'delete', type: other, id }] : [];
-}
+// Canonical in @khazana/domain (vaultWrites.ts); see there for why changing an entry's kind retires the old record.
+export const supersedeMutations = supersede;
 
 /** Ids already in the chart of accounts, as a set the mutation builders mutate. */
 const accountIdSet = (state: { accounts: Account[] }) => new Set(state.accounts.map((a) => a.id));
@@ -206,7 +213,6 @@ function entryMutations(
 
 /// Deterministic v3 account ids — keep the lazy backfill idempotent and isolated
 /// per profile (matches the Flutter Drift migration).
-export const cashAcctId = (profileId: string) => `acct-cash-${profileId}`;
 const openingAcctId = (profileId: string) => `acct-opening-${profileId}`;
 const incomeAcctId = (profileId: string) => `acct-income-${profileId}`;
 /**
@@ -247,7 +253,7 @@ function structuralAccountMutations(
 async function ensureStructuralAccounts(
   key: CryptoKey, vaultId: string, profileId: string, existing: Set<string>,
 ): Promise<void> {
-  await applyMutations(key, vaultId, structuralAccountMutations(vaultId, profileId, existing));
+  await applyMutations(key, vaultId, structuralAccountMutations(vaultId, profileId, existing), { preserve: true });
 }
 
 /**
@@ -265,13 +271,6 @@ async function ensureStructuralAccounts(
  * @param existing ids already known to exist, mutated as accounts are seeded.
  *   Pass one across a loop to avoid re-reading the chart per transaction.
  */
-/** The non-money side of an entry. The whole of §3.2 at the ledger level. */
-function contraAccountFor(profileId: string, t: Txn): string {
-  if (t.type === 'income') return incomeAcctId(profileId);
-  if (t.type === 'investment') return investAcctId(profileId);
-  return expenseAcctId(profileId, t.categoryId);
-}
-
 function entryPostingMutations(
   vaultId: string, profileId: string, t: Txn,
   categoryNames: Map<string, string>, existing: Set<string>,
@@ -312,13 +311,13 @@ async function writeEntryPostings(
   key: CryptoKey, vaultId: string, profileId: string, t: Txn,
   categoryNames: Map<string, string>, existing: Set<string>,
 ): Promise<void> {
-  await applyMutations(key, vaultId, entryPostingMutations(vaultId, profileId, t, categoryNames, existing));
+  await applyMutations(key, vaultId, entryPostingMutations(vaultId, profileId, t, categoryNames, existing), { preserve: true });
 }
 
 async function writeTransferPostings(
   key: CryptoKey, vaultId: string, profileId: string, t: Transfer,
 ): Promise<void> {
-  await applyMutations(key, vaultId, transferPostingMutations(vaultId, profileId, t));
+  await applyMutations(key, vaultId, transferPostingMutations(vaultId, profileId, t), { preserve: true });
 }
 
 /// Lazily migrates a profile to double-entry: seeds its chart of accounts and
@@ -338,31 +337,18 @@ async function backfillDoubleEntry(
     await putRecord(key, STORE.account, vaultId, expenseAcctId(profileId, c.id), {
       id: expenseAcctId(profileId, c.id), vaultId, profileId,
       name: c.name, type: 'expense', subtype: 'expense', openingBalance: '0',
-    } satisfies Account);
+    } satisfies Account, { preserve: true });
     existing.add(expenseAcctId(profileId, c.id));
   }
   await ensureStructuralAccounts(key, vaultId, profileId, existing);
   for (const t of txns) {
     await writeEntryPostings(key, vaultId, profileId, t, names, existing);
     if (!t.accountId) {
-      await putRecord(key, STORE.txn, vaultId, t.id, { ...t, accountId: cashId, profileId: t.profileId ?? profileId });
+      await putRecord(key, STORE.txn, vaultId, t.id, { ...t, accountId: cashId, profileId: t.profileId ?? profileId }, { preserve: true });
     }
   }
 }
 
-export const DEFAULT_CATEGORIES: { name: string; icon: string }[] = [
-  { name: 'Food', icon: 'Utensils' },
-  { name: 'Transport', icon: 'Bus' },
-  { name: 'Rent', icon: 'Home' },
-  { name: 'Utilities', icon: 'Zap' },
-  { name: 'Shopping', icon: 'ShoppingBag' },
-  { name: 'Health', icon: 'HeartPulse' },
-  { name: 'Entertainment', icon: 'Clapperboard' },
-  { name: 'EMI', icon: 'Landmark' },
-  { name: 'Salary', icon: 'Wallet' },
-  { name: 'Investment', icon: 'TrendingUp' },
-  { name: 'Other', icon: 'Shapes' },
-];
 
 export type VaultStatus = 'loading' | 'uninitialized' | 'locked' | 'unlocking' | 'unlocked';
 
@@ -423,6 +409,9 @@ interface AppState extends Data {
   currencyCode: string;
   theme: ThemeChoice;
   accent: AccentName;
+  /** Reading comfort (Settings → Appearance). Offline only: not in KhazanaStore. */
+  textSize: TextSize;
+  fontFamily: FontFamily;
   profiles: Profile[];
   activeProfileId: string;
   /**
@@ -447,6 +436,8 @@ interface AppState extends Data {
   init: () => Promise<void>;
   setTheme: (t: ThemeChoice) => void;
   setAccent: (a: AccentName) => void;
+  setTextSize: (t: TextSize) => void;
+  setFontFamily: (f: FontFamily) => void;
   setup: (pin: string) => Promise<void>;
   unlock: (pin: string) => Promise<void>;
   lock: () => void;
@@ -464,6 +455,24 @@ interface AppState extends Data {
   /** Many records as one atomic batch and one reload. See `putMany` below. */
   putMany: (entries: { type: string; value: { id: string } & Record<string, unknown> }[]) => Promise<void>;
   del: (type: string, id: string) => Promise<void>;
+  /**
+   * Parses bank messages into review-inbox drafts. The text is never stored;
+   * see `lib/capture.ts`. Also clears decided captures past their dedup window.
+   */
+  addCaptures: (inputs: CaptureInput[]) => Promise<CaptureOutcome[]>;
+  /** This device's sync settings, or null when sync is off. */
+  getSyncConfig: () => Promise<SyncConfig | null>;
+  setSyncConfig: (c: SyncConfig | null) => Promise<void>;
+  /**
+   * Merges other devices' sync files into this vault and returns this
+   * device's file to write back. See `lib/syncFile.ts`.
+   */
+  syncWith: (files: { name: string; text: string }[], opts?: { confirmSeparate?: boolean }) => Promise<SyncReport>;
+  /** Records that this device's file now holds `digest`, so an unchanged vault is not rewritten. */
+  markSyncWritten: (digest: string) => Promise<void>;
+  /** Writes each capture's transaction and marks it decided, in one batch. */
+  approveCaptures: (items: { id: string; edits?: CaptureEdits }[]) => Promise<void>;
+  rejectCapture: (id: string) => Promise<void>;
   reassignTxnAccounts: (fromAccountId: string, toAccountId: string) => Promise<number>;
   putAttachment: (file: File) => Promise<string>;
   getAttachmentUrl: (id: string) => Promise<string | null>;
@@ -499,9 +508,45 @@ interface AppState extends Data {
   wipe: () => Promise<void>;
   /** Moves stranded records out of the way (kept, not deleted) so setup can run. */
   setAsideStranded: () => Promise<void>;
+  /** Forgotten PIN: sets the locked vault aside, still encrypted, so a new one can be made. */
+  startOverForgotten: () => Promise<void>;
 }
 
-export const uid = () => crypto.randomUUID();
+
+/** Per-device sync settings. Stored encrypted in the vault row, never in a record or a backup. */
+export interface SyncConfig {
+  /** Shared by every device; derives each sync file's key. Not the PIN. */
+  passphrase: string;
+  /** Random, and this device's file name. */
+  deviceId: string;
+  deviceName: string;
+  lastSyncAt: number | null;
+  /** SHA-256 of the last bundle written, so an unchanged vault is not rewritten. */
+  lastDigest?: string;
+}
+
+export interface SyncDevice { deviceId: string; deviceName: string; exportedAt: number }
+
+export interface SyncReport {
+  /**
+   * This device has data and has never synced, and the other devices' data
+   * shares no profile with it: two separate histories. Nothing was written;
+   * the caller asks before running again with `confirmSeparate`.
+   */
+  needsConfirm: boolean;
+  /**
+   * This device's file, or null when it has not changed since the last write.
+   * Once it is safely written, pass `digest` to `markSyncWritten`.
+   */
+  own: { name: string; text: string; digest: string } | null;
+  devices: SyncDevice[];
+  /** Files that could not be opened, by name. */
+  errors: { name: string; message: string }[];
+  /** Records written or removed here. */
+  changed: number;
+  /** Devices whose files were too old to merge safely. */
+  stale: string[];
+}
 // localStorage keys. Renamed from the old `ftos-*` prefix during the Khazana
 // rebrand. Writes always use the new key; reads fall back to the legacy key via
 // `lsGet` so an existing user keeps their currency, profile, theme and accent.
@@ -512,6 +557,9 @@ const CURRENCY_KEY = 'khazana-currency';
 const ACTIVE_PROFILE_KEY = 'khazana-active-profile';
 const THEME_KEY = 'khazana-theme';
 const ACCENT_KEY = 'khazana-accent';
+/** Reading comfort. New since the rebrand, so no ftos-* legacy names. */
+const TEXT_SIZE_KEY = 'khazana-text-size';
+const FONT_KEY = 'khazana-font';
 /**
  * One-time marker for the Zentra redesign. Accents picked before it (Jade,
  * Sapphire, …) painted the nav and primary buttons in a colour the new
@@ -531,7 +579,6 @@ export const ACCENT_MIGRATION_KEY = 'khazana-accent-zentra';
  */
 const GHOST_KEY = 'khazana-ghost';
 /** Account the add-transaction form defaults to. A convenience, not vault data. */
-export const LAST_ACCOUNT_KEY = 'khazana-last-account';
 
 /**
  * Failed-unlock throttle. The Flutter client has had one since the beginning
@@ -546,6 +593,21 @@ export const LAST_ACCOUNT_KEY = 'khazana-last-account';
  */
 const PIN_FAILURES_KEY = 'khazana-pin-failures';
 const LOCKOUT_UNTIL_KEY = 'khazana-lockout-until';
+
+/**
+ * Whether this page load opened the "Try demo" database (db.ts `dbName`).
+ * Read from the open database rather than the session flag, so the answer can
+ * never disagree with which vault is actually on screen.
+ */
+export const inDemo = (): boolean => db.name === DEMO_DB_NAME;
+
+/**
+ * The throttle keys for the vault that is open. The demo has its own pair: its
+ * successful unlock writes "0" to both, and on the real keys that would reset
+ * the real vault's lockout — a free five more guesses for anyone at the keyboard.
+ */
+const failuresKey = () => (inDemo() ? 'khazana-demo-pin-failures' : PIN_FAILURES_KEY);
+const lockoutKey = () => (inDemo() ? 'khazana-demo-lockout-until' : LOCKOUT_UNTIL_KEY);
 
 /** Free attempts before any delay. Typos are normal; five of them are not. */
 const LOCKOUT_AFTER = 5;
@@ -600,48 +662,10 @@ export function lsSet(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* quota or private mode */ }
 }
 
-export type ThemeChoice = 'light' | 'dark' | 'system';
-export type AccentName = 'default' | 'emerald' | 'blue' | 'violet' | 'amber' | 'rose' | 'lime';
 
-// Each accent is tuned separately for light and dark so it always reads well.
-// [accent, accent-deep, accent-glow]. 'default' is Zentra Ink and sets no
-// inline properties at all — it falls through to the CSS defaults in
-// globals.css: the near-black pill (#111214 light / #F5F5F7 dark).
-//
-// The five alternates are named and toned as gemstones/metals rather than as
-// web colours, because the product's identity is a treasury. Each light step is
-// darkened until it clears 4.5:1 on white — the mid-tone that looks right on a
-// dark surface is unreadable on a light one.
-//
-// The five named accents are drawn from the same palette family as the
-// semantics, so a recoloured product still looks like one system. Keys are
-// FROZEN: they are persisted in localStorage, so renaming one silently resets
-// that user's choice. 'blue' is Indigo rather than a second Khazana Blue for
-// exactly that reason — the key had to stay even though the colour moved.
-//
-// Any change here must be mirrored in the no-FOUC script in app/layout.tsx,
-// which carries a copy of this table so the accent lands before first paint.
-export const ACCENTS: Record<Exclude<AccentName, 'default'>, {
-  label: string; swatch: string; light: [string, string, string]; dark: [string, string, string];
-  /** Text colour on a solid accent fill, per theme, when white would fail. */
-  on?: { light: string; dark: string };
-}> = {
-  // Jade sits deliberately close to the brand plate; it is the one alternate
-  // that brings back the emerald identity in place of the ink pill.
-  emerald: { label: 'Jade', swatch: '#1B7F52', light: ['#136344', '#0D4C33', '#1B7F52'], dark: ['#3FD99A', '#1F8A5B', '#7BE9BC'] },
-  blue: { label: 'Sapphire', swatch: '#3B5FBF', light: ['#2F4C9C', '#243B7A', '#4F7CFF'], dark: ['#6E93FF', '#4A6FE0', '#A9C1FF'] },
-  violet: { label: 'Amethyst', swatch: '#6E5BB8', light: ['#584796', '#443873', '#8E7CC3'], dark: ['#A492DC', '#7E6CB8', '#C9BDEE'] },
-  amber: { label: 'Copper', swatch: '#B4642A', light: ['#8E4E20', '#703D19', '#C2610F'], dark: ['#D98A4E', '#B4642A', '#F0B183'] },
-  rose: { label: 'Garnet', swatch: '#A83A45', light: ['#8C2F38', '#6E252C', '#C0392F'], dark: ['#E0707C', '#B84B58', '#F2A6AE'] },
-  // Neon lime on Vault; on Ledger a lime that light would be unreadable as
-  // text, so it deepens to olive (6:1 on white). Dark ink on the neon fill —
-  // white on #C5F23A is 1.3:1.
-  lime: {
-    label: 'Lime', swatch: '#A8D61F',
-    light: ['#4D6B00', '#3A5200', '#8DB31F'], dark: ['#C5F23A', '#8DB31F', '#DDFF7A'],
-    on: { light: '#FFFFFF', dark: '#0B0F0D' },
-  },
-};
+// The accent table (ACCENTS) is canonical in @khazana/domain/appearance. Any change
+// there must be mirrored in the no-FOUC script in app/layout.tsx.
+export { ACCENTS };
 
 /**
  * Resets a pre-Zentra accent to 'default', once per browser (see
@@ -677,10 +701,19 @@ function applyAccent(name: string, dark: boolean) {
   else root.style.removeProperty('--accent-on');
 }
 
+function applyReading(size: string, font: string) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const v = readingVars(size, font);
+  root.style.setProperty('--font-scale', v['--font-scale']);
+  if (v['--font-sans']) root.style.setProperty('--font-sans', v['--font-sans']);
+  else root.style.removeProperty('--font-sans');
+}
+
 /** Records belonging to THE vault — set-aside ones live under another id. */
 const vaultRecordCount = () => db.records.where('vaultId').equals(VAULT_ID).count();
 
-// Resolve theme + accent from storage and apply to <html>. Honors OS preference
+// Resolve theme, accent, text size and font from storage and apply to <html>. Honors OS preference
 // for 'system'. Safe on the server (guards on document).
 export function applyAppearance() {
   if (typeof document === 'undefined') return;
@@ -690,6 +723,7 @@ export function applyAppearance() {
     || (theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   applyAccent(accent, !!dark);
+  applyReading(lsGet(TEXT_SIZE_KEY) || 'default', lsGet(FONT_KEY) || 'default');
 }
 
 export const useApp = create<AppState>((set, get) => ({
@@ -702,6 +736,8 @@ export const useApp = create<AppState>((set, get) => ({
   currencyCode: 'INR',
   theme: 'system',
   accent: 'default',
+  textSize: 'default',
+  fontFamily: 'default',
   profiles: [],
   activeProfileId: '',
   persistence: 'unsupported',
@@ -718,20 +754,29 @@ export const useApp = create<AppState>((set, get) => ({
     migrateLegacyAccent();
     const accent = (lsGet(ACCENT_KEY) as AccentName) ?? 'default';
     const ghost = lsGet(GHOST_KEY) === '1';
+    const textSize = (lsGet(TEXT_SIZE_KEY) as TextSize) ?? 'default';
+    const fontFamily = (lsGet(FONT_KEY) as FontFamily) ?? 'default';
+    const demo = inDemo();
     set({
-      status: meta ? 'locked' : 'uninitialized',
+      // A demo stays on the loading screen until its vault is open: its PIN
+      // screen is never the right thing to show first.
+      status: demo ? 'loading' : meta ? 'locked' : 'uninitialized',
       strandedRecords,
       currencyCode: cur,
       theme,
       accent,
+      textSize,
+      fontFamily,
       ghost,
-      pinFailures: Number(lsGet(PIN_FAILURES_KEY) ?? 0) || 0,
-      lockedOutUntil: Number(lsGet(LOCKOUT_UNTIL_KEY) ?? 0) || 0,
+      pinFailures: Number(lsGet(failuresKey()) ?? 0) || 0,
+      lockedOutUntil: Number(lsGet(lockoutKey()) ?? 0) || 0,
     });
     applyAppearance();
     // Read-only: asking to upgrade here would prompt before the user has any
     // data worth protecting. The request happens at vault creation.
     void persistenceState().then((persistence) => set({ persistence }));
+    // Imported lazily: demoVault needs sample data, which imports this store.
+    if (demo) await (await import('./demoVault')).openDemoVault();
   },
 
   setTheme: (t) => {
@@ -743,6 +788,16 @@ export const useApp = create<AppState>((set, get) => ({
   setAccent: (a) => {
     if (typeof localStorage !== 'undefined') localStorage.setItem(ACCENT_KEY, a);
     set({ accent: a });
+    applyAppearance();
+  },
+  setTextSize: (t) => {
+    lsSet(TEXT_SIZE_KEY, t);
+    set({ textSize: t });
+    applyAppearance();
+  },
+  setFontFamily: (f) => {
+    lsSet(FONT_KEY, f);
+    set({ fontFamily: f });
     applyAppearance();
   },
 
@@ -774,8 +829,8 @@ export const useApp = create<AppState>((set, get) => ({
       // The moment to ask: the user has just deliberately created a vault, so
       // any browser prompt is expected and the answer is about data that is
       // about to exist. Asking at first page load instead would be a prompt
-      // about nothing.
-      void requestPersistence().then((persistence) => set({ persistence }));
+      // about nothing. Not for the demo: its sample data is not worth a prompt.
+      if (!inDemo()) void requestPersistence().then((persistence) => set({ persistence }));
     } catch (e) {
       set({ status: 'uninitialized', error: `Could not create vault: ${e}` });
     }
@@ -806,8 +861,8 @@ export const useApp = create<AppState>((set, get) => ({
         await runMigrations(ver, key, VAULT_ID);
         await db.vaults.update(VAULT_ID, { schemaVersion: SCHEMA_VERSION });
       }
-      lsSet(PIN_FAILURES_KEY, '0');
-      lsSet(LOCKOUT_UNTIL_KEY, '0');
+      lsSet(failuresKey(), '0');
+      lsSet(lockoutKey(), '0');
       set({ pinFailures: 0, lockedOutUntil: 0 });
       await get().reload();
       set({ status: 'unlocked' });
@@ -821,8 +876,8 @@ export const useApp = create<AppState>((set, get) => ({
       const until = failures >= LOCKOUT_AFTER
         ? Date.now() + lockoutDelayMs(failures)
         : 0;
-      lsSet(PIN_FAILURES_KEY, String(failures));
-      lsSet(LOCKOUT_UNTIL_KEY, String(until));
+      lsSet(failuresKey(), String(failures));
+      lsSet(lockoutKey(), String(until));
       set({
         status: 'locked',
         pinFailures: failures,
@@ -1097,6 +1152,179 @@ export const useApp = create<AppState>((set, get) => ({
    * the point — leaving them behind would keep the old account's balance moving
    * for transactions that no longer belong to it.
    */
+  getSyncConfig: async () => {
+    const { key } = get();
+    if (!key) return null;
+    const meta = await db.vaults.get(VAULT_ID);
+    if (!meta?.sync) return null;
+    try {
+      return await decryptJson<SyncConfig>(key, meta.sync);
+    } catch {
+      return null;
+    }
+  },
+
+  setSyncConfig: async (c) => {
+    const { key } = get();
+    if (!key) throw new Error('locked');
+    await db.vaults.update(VAULT_ID, { sync: c ? await encryptJson(key, c) : undefined });
+  },
+
+  syncWith: async (files, opts = {}) => {
+    const { key, vaultId } = get();
+    if (!key) throw new Error('locked');
+    const cfg = await get().getSyncConfig();
+    if (!cfg) throw new Error('Sync is not set up on this device.');
+    const now = Date.now();
+
+    // 1. Open the other devices' files. One bad file does not stop the rest.
+    const errors: SyncReport['errors'] = [];
+    const remotes: SyncPayload[] = [];
+    for (const f of files) {
+      if (f.name === syncFileName(cfg.deviceId)) continue;
+      try {
+        remotes.push(await decodeSyncFile(f.text, cfg.passphrase, SCHEMA_VERSION));
+      } catch (e) {
+        errors.push({ name: f.name, message: e instanceof SyncFileError ? e.message : 'Could not be read.' });
+      }
+    }
+    const devices = remotes.map((r) => ({ deviceId: r.deviceId, deviceName: r.deviceName, exportedAt: r.exportedAt }));
+
+    // 2. This vault as a bundle. Like export, refuse while anything is
+    //    unreadable: a record missing from our file reads as "never existed".
+    const failures: ReadFailure[] = [];
+    const records: { type: string; value: { id: string } & Record<string, unknown> }[] = [];
+    for (const type of Object.values(STORE)) {
+      if (LOCAL_ONLY_TYPES.has(type)) continue;
+      for (const value of await listRecords<{ id: string } & Record<string, unknown>>(key, type, vaultId, failures)) {
+        records.push({ type, value });
+      }
+    }
+    if (failures.length > 0) {
+      throw new Error(`${failures.length} record${failures.length === 1 ? '' : 's'} in this vault cannot be read. Open Diagnostics before syncing.`);
+    }
+    const local = buildBundle(records, await listTombstones(vaultId));
+
+    // 3. A first sync either joins (empty vault) or, if both sides have
+    //    unrelated data, asks first.
+    const firstSync = cfg.lastSyncAt == null;
+    const joining = firstSync && (await userRecordCount(vaultId)) === 0;
+    if (firstSync && !joining && !opts.confirmSeparate && remotes.length > 0) {
+      const mine = new Set(local.records.filter((r) => r.type === STORE.profile).map((r) => r.id));
+      const shared = remotes.some((r) => r.bundle.records.some((x) => x.type === STORE.profile && mine.has(x.id)));
+      if (!shared) return { needsConfirm: true, own: null, devices, errors, changed: 0, stale: [] };
+    }
+
+    const plan = planSync(local, remotes, { now, joining });
+
+    // 4. Apply, rebuilding the ledger legs of every entry that changed.
+    const merged = new Map(plan.merged.records.map((r) => [`${r.type} ${r.id}`, r.value]));
+    const mergedOf = <T,>(type: string) =>
+      plan.merged.records.filter((r) => r.type === type).map((r) => r.value as unknown as T);
+    const categoryNames = new Map(mergedOf<Category>(STORE.category).map((c) => [c.id, c.name]));
+    const accountIds = new Set(mergedOf<Account>(STORE.account).map((a) => a.id));
+    const fallbackProfile = mergedOf<Profile>(STORE.profile).sort((a, b) => a.createdAt - b.createdAt)[0]?.id ?? 'default';
+
+    const mutations: Mutation[] = [];
+    for (const u of plan.upserts) {
+      mutations.push({ op: 'put', type: u.type, id: u.id, value: u.value });
+      if (u.type === STORE.txn) {
+        const t = u.value as unknown as Txn;
+        mutations.push(...entryPostingMutations(vaultId, t.profileId ?? fallbackProfile, t, categoryNames, accountIds));
+      } else if (u.type === STORE.transfer) {
+        const t = u.value as unknown as Transfer;
+        mutations.push(...transferPostingMutations(vaultId, t.profileId ?? fallbackProfile, t));
+      }
+    }
+    for (const d of plan.deletes) {
+      mutations.push({ op: 'delete', type: d.type, id: d.id });
+      const stillEntry = merged.has(`${STORE.txn} ${d.id}`) || merged.has(`${STORE.transfer} ${d.id}`);
+      if ((d.type === STORE.txn || d.type === STORE.transfer) && !stillEntry) {
+        mutations.push(
+          { op: 'delete', type: STORE.posting, id: `${d.id}:dr` },
+          { op: 'delete', type: STORE.posting, id: `${d.id}:cr` },
+        );
+      }
+    }
+    await applySync(key, vaultId, mutations, plan.tombstones);
+    observeStamp(plan.maxRemoteStamp);
+
+    // 5. This device's file, unless nothing changed since the last write.
+    const digest = bufToB64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(plan.merged))));
+    let own: SyncReport['own'] = null;
+    if (digest !== cfg.lastDigest || files.every((f) => f.name !== syncFileName(cfg.deviceId))) {
+      own = {
+        name: syncFileName(cfg.deviceId),
+        digest,
+        text: await encodeSyncFile({
+          deviceId: cfg.deviceId, deviceName: cfg.deviceName, exportedAt: now,
+          schemaVersion: SCHEMA_VERSION, bundle: plan.merged,
+        }, cfg.passphrase),
+      };
+    }
+    await get().setSyncConfig({ ...cfg, lastSyncAt: now });
+    if (mutations.length > 0) await get().reload();
+    return { needsConfirm: false, own, devices, errors, changed: plan.upserts.length + plan.deletes.length, stale: plan.stale };
+  },
+
+  markSyncWritten: async (digest) => {
+    const cfg = await get().getSyncConfig();
+    if (cfg) await get().setSyncConfig({ ...cfg, lastDigest: digest });
+  },
+
+  addCaptures: async (inputs) => {
+    const { key, vaultId } = get();
+    if (!key || inputs.length === 0) return [];
+    const now = Date.now();
+    const state = get();
+    // Every capture, not just the active profile's: a message already captured
+    // under another profile is still a duplicate.
+    const existing = await listRecords<PendingCapture>(key, STORE.pendingCapture, vaultId);
+    const plan = await planCaptures(inputs, {
+      vaultId, now, existing, txns: state.txns, categories: state.categories, newId: uid,
+    });
+    const accounts = accountIdSet(state);
+    const mutations: Mutation[] = [
+      ...plan.captures.flatMap((c) =>
+        entryMutations(state, STORE.pendingCapture, c as unknown as PendingCapture & Record<string, unknown>, accounts)),
+      ...staleCaptureIds(existing, now).map((id): Mutation => ({ op: 'delete', type: STORE.pendingCapture, id })),
+    ];
+    if (mutations.length > 0) {
+      await applyMutations(key, vaultId, mutations);
+      await get().reload();
+    }
+    return plan.outcomes;
+  },
+
+  approveCaptures: async (items) => {
+    const { key, vaultId } = get();
+    if (!key || items.length === 0) return;
+    const now = Date.now();
+    const state = get();
+    const accounts = accountIdSet(state);
+    const mutations: Mutation[] = [];
+    for (const { id, edits } of items) {
+      const c = state.pendingCaptures.find((p) => p.id === id);
+      if (!c || (c.status ?? 'pending') !== 'pending') continue;
+      const { txn, capture } = approvalRecords(c, edits ?? {}, { now, txnId: uid() });
+      // The transaction and the decision land together: a capture marked
+      // approved with no transaction behind it would hide a real spend.
+      mutations.push(
+        ...entryMutations(state, STORE.txn, txn as unknown as Txn & Record<string, unknown>, accounts),
+        ...entryMutations(state, STORE.pendingCapture, capture as unknown as PendingCapture & Record<string, unknown>, accounts),
+      );
+    }
+    if (mutations.length === 0) return;
+    await applyMutations(key, vaultId, mutations);
+    await get().reload();
+  },
+
+  rejectCapture: async (id) => {
+    const c = get().pendingCaptures.find((p) => p.id === id);
+    if (!c) return;
+    await get().put(STORE.pendingCapture, rejectionRecord(c, Date.now()) as unknown as PendingCapture & Record<string, unknown>);
+  },
+
   reassignTxnAccounts: async (fromAccountId, toAccountId) => {
     const { key, vaultId, activeProfileId, txns, categories, accounts } = get();
     if (!key || fromAccountId === toAccountId) return 0;
@@ -1447,7 +1675,11 @@ export const useApp = create<AppState>((set, get) => ({
     // a mixture. This is the webapp's equivalent of the plan's "restore to a
     // new database and swap" — there is no second database to stage into, so
     // the atomicity comes from the write itself.
-    await applyMutations(key, vaultId, mutations);
+    //
+    // Preserved stamps and no tombstones: a restore is not the user editing
+    // every record now, and must not tell other devices to delete what the
+    // backup happens not to contain.
+    await applyMutations(key, vaultId, mutations, { preserve: true });
 
     // An older backup's records are in an older shape; bring them forward
     // before anything reads them.
@@ -1468,6 +1700,29 @@ export const useApp = create<AppState>((set, get) => ({
       await db.tombstones.where('vaultId').equals(VAULT_ID).modify({ vaultId: aside });
     });
     set({ strandedRecords: 0, error: null, status: 'uninitialized' });
+  },
+
+  startOverForgotten: async () => {
+    // The PIN is never stored, so a forgotten one cannot be recovered — only
+    // got around by starting again. Nothing is deleted: the vault row moves
+    // with its records, salt and verifier intact, so the old vault still opens
+    // if the PIN is remembered later. Nothing is decrypted either, so this
+    // gives someone at the keyboard nothing that clearing site data would not.
+    const meta = await db.vaults.get(VAULT_ID);
+    const aside = `set-aside-${Date.now()}`;
+    await db.transaction('rw', db.vaults, db.records, db.tombstones, async () => {
+      if (meta) {
+        await db.vaults.put({ ...meta, vaultId: aside });
+        await db.vaults.delete(VAULT_ID);
+      }
+      await db.records.where('vaultId').equals(VAULT_ID).modify({ vaultId: aside });
+      await db.tombstones.where('vaultId').equals(VAULT_ID).modify({ vaultId: aside });
+    });
+    // The failure count and lockout belonged to the old vault's PIN.
+    lsSet(PIN_FAILURES_KEY, '0');
+    lsSet(LOCKOUT_UNTIL_KEY, '0');
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(ACTIVE_PROFILE_KEY);
+    set({ key: null, pinFailures: 0, lockedOutUntil: 0, strandedRecords: 0, error: null, activeProfileId: '', status: 'uninitialized' });
   },
 
   wipe: async () => {
