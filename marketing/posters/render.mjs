@@ -8,13 +8,14 @@
  *         output/posters/khazana-story-<id>.png  (1080×1920 @2x),
  *         output/posters/khazana-posters-carousel.pdf (series 1)
  *         output/posters/khazana-lifestyle-carousel.pdf (series 2)
+ *         output/posters/khazana-fix-carousel.pdf (series 3)
  */
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { POSTERS, COMMON, LIFESTYLE } from './posters.config.mjs';
+import { POSTERS, COMMON, LIFESTYLE, FIX } from './posters.config.mjs';
 import { lifestyle } from './templates/lifestyle.mjs';
 import { poster, heroPath } from './templates/poster.mjs';
 
@@ -25,6 +26,7 @@ const only = process.argv[2];
 const ALL = [
   ...POSTERS.map((p) => ({ ...p, html: (f) => poster(p, COMMON, f), series: 1 })),
   ...LIFESTYLE.map((p) => ({ ...p, html: (f) => lifestyle(p, f), series: 2 })),
+  ...FIX.map((p) => ({ ...p, html: (f) => poster(p, COMMON, f), series: 3 })),
 ];
 const list = only ? ALL.filter((p) => p.id === only) : ALL;
 if (!list.length) throw new Error(`No poster with id ${only}`);
@@ -50,7 +52,7 @@ for (const p of list) {
 
 if (!only) {
   // Carousel PDFs, one per series, built from the rendered post PNGs.
-  for (const series of [1, 2]) {
+  for (const series of [1, 2, 3]) {
     const ids = ALL.filter((p) => p.series === series).map((p) => p.id);
     const imgs = ids.map((id) => `<img src="${pathToFileURL(resolve(OUT, `khazana-poster-${id}.png`)).href}">`).join('');
     const file = resolve(BUILD, `carousel-${series}.html`);
@@ -58,7 +60,7 @@ if (!only) {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(file).href);
     await page.waitForLoadState('load');
-    const name = series === 1 ? 'posters' : 'lifestyle';
+    const name = ['posters', 'lifestyle', 'fix'][series - 1];
     await page.pdf({ path: resolve(OUT, `khazana-${name}-carousel.pdf`), width: '1080px', height: '1350px', printBackground: true });
     await page.close();
   }
@@ -66,4 +68,4 @@ if (!only) {
 }
 
 await browser.close();
-if (missing.length) console.log(`\nPlaceholders used for: ${missing.join(', ')}. Drop the photos in posters/heroes/ (prompts: concepts.md, concepts-lifestyle.md).`);
+if (missing.length) console.log(`\nPlaceholders used for: ${missing.join(', ')}. Drop the photos in posters/heroes/ (prompts: concepts.md, concepts-lifestyle.md, concepts-fix.md).`);

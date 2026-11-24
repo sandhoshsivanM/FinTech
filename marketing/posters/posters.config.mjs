@@ -67,3 +67,24 @@ export const LIFESTYLE = [
   { id: '09', headline: 'Started small. Look now.', sub: 'Track every SIP from the first ₹500.', tagline: 'Small steps add up.' },
   { id: '10', headline: 'Where do we stand?', sub: 'Everything you own and owe, on one screen.', tagline: 'Know your number.' },
 ];
+
+// Series 3: problem → fix (Vaseline pattern). Prompts in concepts-fix.md.
+// Same template as series 1: a question split around the machine, a bigger
+// answer line lower right, and a sub. Positions are starting guesses; tune
+// them once the photos are in.
+const fix = (id, q, a, big, sub) => ({
+  id,
+  text: [
+    { t: q, x: 6, y: 40, size: 46 },
+    { t: a, x: 94, y: 40, anchor: 'end', size: 46 },
+    { t: big, x: 94, y: 70, anchor: 'end', size: 76 },
+  ],
+  sub: { t: sub, x: 94, y: 81.5, anchor: 'end', w: 560 },
+});
+export const FIX = [
+  fix('11', 'Messy spends?', 'Sorted.', 'Every rupee\nin its place.', 'Your spending, sorted on your phone.'),
+  fix('12', 'Money slipping?', 'Stitched.', 'Budgets that\ncatch leaks.', 'Warns you before the month runs out.'),
+  fix('13', 'Nothing growing?', 'Sow monthly.', 'Small sums.\nEvery month.', 'Track every SIP as it grows.'),
+  fix('14', 'Who pays what?', 'Split. Done.', 'Fair to the\nlast rupee.', 'Settle any bill in one tap.'),
+  fix('15', 'Foggy finances?', 'Clear view.', 'Know your\nnet worth.', 'Everything you own and owe, on one screen.'),
+];
