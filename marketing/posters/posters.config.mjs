@@ -98,3 +98,22 @@ export const PLAIN = [
   fix('19', 'One bad month?', "You're covered.", 'Build your\nsafety net.', 'See how many months you could last.'),
   fix('20', 'Dream too far?', 'Step by step.', 'Goals you\ncan climb.', 'Know how much to save each month.'),
 ];
+
+// Series 5: "reach for it" (Yummy Milk pattern). Prompts in concepts-reach.md.
+// screen.corners are the phone screen's four corners in the photo, in % of
+// the 4:5 band: [top-left, top-right, bottom-right, bottom-left]. The values
+// below are a tilted stand-in phone; set the real ones per photo.
+const STANDIN = [[52, 30], [74, 32], [71, 78], [49, 76]];
+const r = (id, name, theme, eyebrow, headline, sub, cta, text, ink) =>
+  ({ id, screen: { name, theme, corners: STANDIN }, eyebrow, headline, sub, cta, text, ink });
+const LEFT = { x: 6, y: 34, w: 400 };
+export const REACH = [
+  r('21', 'dashboard', 'light', 'The first', 'Look of the day.', 'Your whole money picture, every morning.', 'Open Khazana', LEFT),
+  r('22', 'safety-net', 'light', 'Handed down', 'Saving runs in the family.', 'Months of safety, counted for you.', 'Start yours', LEFT),
+  r('23', 'add', 'light', 'Festival season', 'Every spend, in the bag.', 'Add a spend in two taps.', 'Grab it free', LEFT),
+  r('24', 'import', 'light', 'Pocket money', 'Tracked from day one.', 'Bring in your bank statement in one go.', 'Get Khazana', LEFT, 'dark'),
+  r('25', 'score', 'light', 'Proud of you', 'Know your money score.', "One number for how you're doing.", 'Check yours', LEFT),
+  r('26', 'import', 'dark', 'All of it', 'In one place.', 'Banks, cards and investments, together.', 'Bring it in', LEFT),
+  r('27', 'dashboard', 'dark', 'Airplane mode?', 'Still works.', 'No internet needed. Your data never leaves your phone.', 'Go offline', LEFT),
+  r('28', 'safety-net', 'dark', 'Rainy day?', 'Got you covered.', 'See how many months you could last.', 'Build your net', LEFT, 'dark'),
+];
