@@ -94,11 +94,13 @@ body{font-family:Anek,system-ui,sans-serif;color:${p.ink ?? T.ink};position:rela
 .screen{position:absolute;left:0;top:0;width:1170px;height:2532px;transform-origin:0 0;overflow:hidden;background:#000}
 .screen img{width:100%;height:100%;display:block}
 .screen i{position:absolute;inset:0;background:linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 32%, transparent 33%)}
+.badge{position:absolute;display:grid;place-items:center;background:radial-gradient(120% 120% at 35% 25%,#F6EEDB,#E4D6B4);box-shadow:inset 0 0 0 2px #C99A3D,inset 0 -3px 6px rgba(120,90,40,.25)}
+.badge img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 .ph b{color:${T.gold};font-weight:500}
 /* Legibility: darken top and bottom edges, and a soft vignette. */
 .scrim{position:absolute;inset:0;pointer-events:none;
   background:
-    linear-gradient(to bottom, rgba(14,14,16,.70), rgba(14,14,16,0) 18%, rgba(14,14,16,0) 74%, rgba(14,14,16,.82)),
+    linear-gradient(to bottom, rgba(14,14,16,.70), rgba(14,14,16,0) ${(p.shade ?? [18, 74])[0]}%, rgba(14,14,16,0) ${(p.shade ?? [18, 74])[1]}%, rgba(14,14,16,.88)),
     radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(14,14,16,.45))}
 .top{position:absolute;left:64px;right:64px;top:${format === 'story' ? 150 : 64}px;display:flex;align-items:center;gap:56px;font-size:19px;font-weight:400;letter-spacing:.01em}
 .top span:nth-child(3){font-weight:600;font-style:italic}
@@ -117,6 +119,7 @@ ${p.flat ? '.hl,.sub,.top,.foot{text-shadow:none!important}.foot span{color:inhe
 </style></head><body>
 ${heroImg}
 ${screen}
+${(p.badges ?? []).map((b) => `<div class="badge" style="left:${(w * b.x) / 100}px;top:${y(b.y)}px;width:${b.w}px;height:${b.h}px;border-radius:${b.r}px;transform:translate(-50%,-50%) rotate(${b.rot ?? 0}deg)"><img src="${MARK}" style="height:${Math.round(b.h * 0.7)}px"></div>`).join('')}
 ${p.flat ? '' : '<div class="scrim"></div>'}
 <div class="top">${c.tags.map((t) => `<span>${esc(t)}</span>`).join('')}
   <div class="mark"><img src="${MARK}">Khazana</div></div>

@@ -16,13 +16,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT_DIR = resolve(HERE, '../../webapp/out');
-const SHOTS = resolve(HERE, '../public/screens');
+// Overridable so the poster kit can shoot more screens into its own folder:
+//   OUT_DIR=… SHOTS=… THEMES=light ROUTES=budget,goals,sips node scripts/capture-phone.mjs
+const OUT_DIR = process.env.OUT_DIR ?? resolve(HERE, '../../webapp/out');
+const SHOTS = process.env.SHOTS ?? resolve(HERE, '../public/screens');
 const PORT = 3210;
 const BASE = `http://localhost:${PORT}`;
 const PIN = '246810'; // throwaway: the vault lives in this headless profile only
-const THEMES = ['dark', 'light'];
-const ROUTES = [
+const THEMES = process.env.THEMES?.split(',') ?? ['dark', 'light'];
+const ROUTES = process.env.ROUTES?.split(',').map((r) => [r, `/${r}`]) ?? [
   ['dashboard', '/dashboard'],
   ['score', '/score'],
   ['safety-net', '/safety-net'],

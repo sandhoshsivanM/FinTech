@@ -72,50 +72,87 @@ export const LIFESTYLE = [
 // Same template as series 1: a question split around the machine, a bigger
 // answer line lower right, and a sub. Positions are starting guesses; tune
 // them once the photos are in.
+// Photos are busy, so the question/answer sit in the top shade and the big
+// line + sub in a deeper bottom shade.
 const fix = (id, q, a, big, sub) => ({
+  id, shade: [24, 52],
+  text: [
+    { t: q, x: 6, y: 13, size: 44 },
+    { t: a, x: 94, y: 13, anchor: 'end', size: 44 },
+    { t: big, x: 6, y: 77, size: 68 },
+  ],
+  sub: { t: sub, x: 6.2, y: 86, w: 640 },
+});
+// Plain emerald backdrop: everything fits in the empty top.
+const plain = (id, q, a, big, sub) => ({
   id,
   text: [
-    { t: q, x: 6, y: 40, size: 46 },
-    { t: a, x: 94, y: 40, anchor: 'end', size: 46 },
-    { t: big, x: 94, y: 70, anchor: 'end', size: 76 },
+    { t: q, x: 6, y: 13, size: 40 },
+    { t: a, x: 94, y: 13, anchor: 'end', size: 40 },
+    { t: big, x: 6, y: 25, size: 62 },
   ],
-  sub: { t: sub, x: 94, y: 81.5, anchor: 'end', w: 560 },
+  sub: { t: sub, x: 6.2, y: 33, w: 640 },
 });
+// The AI drew a leaf on these badges; cover them with the real mark.
+const BADGES = {
+  '11': [{ x: 54, y: 31.9, w: 132, h: 50, r: 9, rot: -3 }],
+  '12': [{ x: 44.5, y: 38.25, w: 102, h: 82, r: 38 }],
+  '14': [{ x: 60.5, y: 27.8, w: 108, h: 66, r: 12, rot: -6 }],
+  '15': [{ x: 85.4, y: 64.4, w: 92, h: 76, r: 20 }],
+};
 export const FIX = [
   fix('11', 'Messy spends?', 'Sorted.', 'Every rupee\nin its place.', 'Your spending, sorted on your phone.'),
   fix('12', 'Money slipping?', 'Stitched.', 'Budgets that\ncatch leaks.', 'Warns you before the month runs out.'),
   fix('13', 'Nothing growing?', 'Sow monthly.', 'Small sums.\nEvery month.', 'Track every SIP as it grows.'),
   fix('14', 'Who pays what?', 'Split. Done.', 'Fair to the\nlast rupee.', 'Settle any bill in one tap.'),
   fix('15', 'Foggy finances?', 'Clear view.', 'Know your\nnet worth.', 'Everything you own and owe, on one screen.'),
-];
+].map((p) => ({ ...p, badges: BADGES[p.id] }));
 
 // Series 4: problem → fix on a plain emerald studio backdrop. Prompts in
 // concepts-plain.md. Same layout as series 3.
 export const PLAIN = [
-  fix('16', 'Typing every\nspend?', 'Not anymore.', 'Captured\nfor you.', 'Spends picked up from your bank messages.'),
-  fix('17', 'Forgotten\nsubscriptions?', 'Snip.', 'See every\nrepeat payment.', 'Know what renews, before it does.'),
-  fix('18', 'Heavy EMIs?', 'Lighter\neach month.', 'See your\ndebt-free date.', 'Every loan and EMI, counting down.'),
-  fix('19', 'One bad month?', "You're covered.", 'Build your\nsafety net.', 'See how many months you could last.'),
-  fix('20', 'Dream too far?', 'Step by step.', 'Goals you\ncan climb.', 'Know how much to save each month.'),
+  plain('16', 'Typing every\nspend?', 'Not anymore.', 'Captured\nfor you.', 'Spends picked up from your bank messages.'),
+  plain('17', 'Forgotten\nsubscriptions?', 'Snip.', 'See every\nrepeat payment.', 'Know what renews, before it does.'),
+  plain('18', 'Heavy EMIs?', 'Lighter\neach month.', 'See your\ndebt-free date.', 'Every loan and EMI, counting down.'),
+  { ...plain('19', 'One bad month?', "You're covered.", 'Build your\nsafety net.', 'See how many months you could last.'),
+    sub: { t: 'See how many months you could last.', x: 6.2, y: 28.6, w: 640 } },
+  plain('20', 'Dream too far?', 'Step by step.', 'Goals you\ncan climb.', 'Know how much to save each month.'),
 ];
 
 // Series 5: "reach for it" (Yummy Milk pattern). Prompts in concepts-reach.md.
-// screen.corners are the phone screen's four corners in the photo, in % of
-// the 4:5 band: [top-left, top-right, bottom-right, bottom-left]. The values
-// below are a tilted stand-in phone; set the real ones per photo.
-const STANDIN = [[52, 30], [74, 32], [71, 78], [49, 76]];
-const r = (id, name, theme, eyebrow, headline, sub, cta, text, ink) =>
-  ({ id, screen: { name, theme, corners: STANDIN }, eyebrow, headline, sub, cta, text, ink });
-const LEFT = { x: 6, y: 34, w: 400 };
+// screen.corners = the phone screen's corners in the photo (% of the 4:5
+// band: tl, tr, br, bl), found with `node posters/find-screen.mjs <id>`.
+// grow() pushes them out to undo the rounded-corner inset of that detection.
+// Corners measured by find-screen.mjs (heroes/masks/corners.json).
+import { readFileSync, existsSync } from 'node:fs';
+const CJ = new URL('./heroes/masks/corners.json', import.meta.url);
+const CORNERS = existsSync(CJ) ? JSON.parse(readFileSync(CJ, 'utf8')) : {};
+const grow = (q, k = 0.045) => {
+  const wpc = q[1][0] - q[0][0];
+  const dx = wpc * k, dy = dx * 1122 / 1402;
+  const s = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  return q.map(([x, y], i) => [+(x + s[i][0] * dx).toFixed(2), +(y + s[i][1] * dy).toFixed(2)]);
+};
+const r = (id, name, eyebrow, headline, sub, cta, corners, text, extra = {}) =>
+  ({ id, screen: { name, theme: 'light', corners: CORNERS[id] ?? grow(corners), mask: true, ...extra.screen }, eyebrow, headline, sub, cta, text, ink: extra.ink });
 export const REACH = [
-  r('21', 'dashboard', 'light', 'The first', 'Look of the day.', 'Your whole money picture, every morning.', 'Open Khazana', LEFT),
-  r('22', 'safety-net', 'light', 'Handed down', 'Saving runs in the family.', 'Months of safety, counted for you.', 'Start yours', LEFT),
-  r('23', 'add', 'light', 'Festival season', 'Every spend, in the bag.', 'Add a spend in two taps.', 'Grab it free', LEFT),
-  r('24', 'import', 'light', 'Pocket money', 'Tracked from day one.', 'Bring in your bank statement in one go.', 'Get Khazana', LEFT, 'dark'),
-  r('25', 'score', 'light', 'Proud of you', 'Know your money score.', "One number for how you're doing.", 'Check yours', LEFT),
-  r('26', 'import', 'dark', 'All of it', 'In one place.', 'Banks, cards and investments, together.', 'Bring it in', LEFT),
-  r('27', 'dashboard', 'dark', 'Airplane mode?', 'Still works.', 'No internet needed. Your data never leaves your phone.', 'Go offline', LEFT),
-  r('28', 'safety-net', 'dark', 'Rainy day?', 'Got you covered.', 'See how many months you could last.', 'Build your net', LEFT, 'dark'),
+  r('21', 'dashboard', 'The first', 'Look of the day.', 'Your whole money picture, every morning.', 'Open Khazana',
+    [[59, 27], [79.3, 26.8], [79.3, 64.7], [58.8, 64.7]], { x: 6, y: 28, w: 440 }),
+  r('22', 'safety-net', 'Handed down', 'Saving runs in the family.', 'Months of safety, counted for you.', 'Start yours',
+    [[37.3, 29], [57.1, 28.7], [57.6, 64.4], [37.4, 64.4]], { x: 6, y: 17, w: 700, size: 54 }),
+  r('23', 'add', 'Festival season', 'Every spend, in the bag.', 'Add a spend in two taps.', 'Grab it free',
+    [[40.9, 36], [59.4, 35.4], [61.6, 68.1], [41.9, 68.3]], { x: 94, y: 9.5, w: 620, anchor: 'end', size: 44 }),
+  r('24', 'import', 'Pocket money', 'Tracked from day one.', 'Bring in your bank statement in one go.', 'Get Khazana',
+    [[42.7, 38.6], [64.8, 40.2], [60.3, 78.5], [38.2, 76.9]], { x: 94, y: 12, w: 600, anchor: 'end', size: 50 },
+    { ink: 'dark' }),
+  r('25', 'score', 'Proud of you', 'Know your money score.', "One number for how you're doing.", 'Check yours',
+    [[58.4, 22.3], [81.8, 23], [80.7, 65], [57.5, 65.1]], { x: 6, y: 18, w: 480, size: 52 }),
+  r('26', 'import', 'All of it', 'In one place.', 'Banks, cards and investments, together.', 'Bring it in',
+    [[71.1, 26.7], [93, 25.8], [89.6, 71.1], [70.9, 70.9]], { x: 6, y: 19, w: 560 }),
+  r('27', 'dashboard', 'Airplane mode?', 'Still works.', 'No internet needed. Your data never leaves your phone.', 'Go offline',
+    [[42.2, 22.9], [62.8, 22.9], [63.1, 61.6], [42.1, 61.7]], { x: 95, y: 36, w: 280, anchor: 'end', size: 50 }),
+  r('28', 'safety-net', 'Rainy day?', 'Got you covered.', 'See how many months you could last.', 'Build your net',
+    [[59, 34.2], [81.6, 34.3], [81.6, 78.6], [58.6, 78.5]], { x: 6, y: 18, w: 300, size: 46 }, { ink: 'dark' }),
 ];
 
 // Series 6: tiny world, New Year 2027 (Winter-2026 pattern). Prompts in

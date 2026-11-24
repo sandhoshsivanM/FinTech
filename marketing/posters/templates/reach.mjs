@@ -8,7 +8,7 @@
  * Colours: app blue / brand emerald / gold walls come from the photo; type is
  * Zentra ink or dark ink, gold for the eyebrow on dark walls. Font: Anek Latin.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { heroPath } from './poster.mjs';
@@ -22,7 +22,11 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const SCREEN_W = 1170;
 const SCREEN_H = 2532;
-export const screenUrl = (theme, name) => url(`video/public/screens/${theme}/${name}.png`);
+// Prefer the poster kit's own captures (more screens), then the video's.
+export const screenUrl = (theme, name) => {
+  const own = resolve(import.meta.dirname, '..', 'screens', theme, `${name}.png`);
+  return existsSync(own) ? pathToFileURL(own).href : url(`video/public/screens/${theme}/${name}.png`);
+};
 
 /**
  * CSS matrix3d that maps a W×H element (transform-origin 0 0) onto the
@@ -71,8 +75,16 @@ export function reach(p, format = 'post') {
   // Real app screen, warped onto the phone's black screen.
   const px = p.screen.corners.map(([cx, cy]) => [(w * cx) / 100, y(cy)]);
   const mat = quadMatrix(SCREEN_W, SCREEN_H, px);
-  const screen = `<div class="screen" style="transform:${mat};border-radius:${p.screen.radius ?? 120}px">
-    <img src="${screenUrl(p.screen.theme ?? 'light', p.screen.name)}"><i></i></div>`;
+  // Optional clip (polygon in % of the band) hides the screen where a hand
+  // or pocket sits in front of the phone.
+  const maskFile = resolve(import.meta.dirname, '..', 'heroes', 'masks', `${p.id}.png`);
+  const clip = p.screen.clip
+    ? `clip-path:polygon(${p.screen.clip.map(([cx, cy]) => `${(w * cx) / 100}px ${y(cy)}px`).join(',')})`
+    : p.screen.mask && hero && existsSync(maskFile)
+      ? `-webkit-mask:url(data:image/png;base64,${readFileSync(maskFile).toString('base64')}) 0 ${top}px/1080px 1350px no-repeat`
+      : '';
+  const screen = `<div style="position:absolute;inset:0;${clip}"><div class="screen" style="transform:${mat};border-radius:${p.screen.radius ?? 120}px">
+    <img src="${screenUrl(p.screen.theme ?? 'light', p.screen.name)}"><i></i></div></div>`;
 
   const t = p.text;
   const shift = { start: '0', end: '-100%', center: '-50%' }[t.anchor ?? 'start'];
