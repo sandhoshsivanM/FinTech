@@ -58,3 +58,12 @@ export const POSTERS = [
     sub: { t: 'Everything you own and owe,\non one screen.', x: 56.3, y: 55.5 },
   },
 ];
+
+// Series 2: lifestyle (people) posters. Copy is in concepts-lifestyle.md.
+export const LIFESTYLE = [
+  { id: '06', headline: "Nobody's peeking.", sub: 'Your money lives on your phone. Not on a server.', tagline: 'Private. Offline. Free.' },
+  { id: '07', headline: 'Month-end. No panic?', sub: 'Budgets that see the end of the month coming.', tagline: 'Plan it. Keep it.' },
+  { id: '08', headline: 'Who owes what?', sub: 'Split any bill and settle up in seconds.', tagline: 'Fair shares, no fights.' },
+  { id: '09', headline: 'Started small. Look now.', sub: 'Track every SIP from the first ₹500.', tagline: 'Small steps add up.' },
+  { id: '10', headline: 'Where do we stand?', sub: 'Everything you own and owe, on one screen.', tagline: 'Know your number.' },
+];

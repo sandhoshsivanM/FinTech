@@ -1,25 +1,32 @@
 /**
  * Render the conceptual posters.
  *
- *   node posters/render.mjs          all posters, post + story, plus carousel PDF
+ *   node posters/render.mjs          all posters, post + story, plus carousel PDFs
  *   node posters/render.mjs 01       just poster 01 (quick proof)
  *
  * Output: output/posters/khazana-poster-<id>.png (1080×1350 @2x),
  *         output/posters/khazana-story-<id>.png  (1080×1920 @2x),
- *         output/posters/khazana-posters-carousel.pdf
+ *         output/posters/khazana-posters-carousel.pdf (series 1)
+ *         output/posters/khazana-lifestyle-carousel.pdf (series 2)
  */
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { POSTERS, COMMON } from './posters.config.mjs';
+import { POSTERS, COMMON, LIFESTYLE } from './posters.config.mjs';
+import { lifestyle } from './templates/lifestyle.mjs';
 import { poster, heroPath } from './templates/poster.mjs';
 
 const OUT = resolve(import.meta.dirname, '..', 'output', 'posters');
 const BUILD = resolve(OUT, '.build');
 const only = process.argv[2];
-const list = only ? POSTERS.filter((p) => p.id === only) : POSTERS;
+// Each item knows how to render itself, so both series share one loop.
+const ALL = [
+  ...POSTERS.map((p) => ({ ...p, html: (f) => poster(p, COMMON, f), series: 1 })),
+  ...LIFESTYLE.map((p) => ({ ...p, html: (f) => lifestyle(p, f), series: 2 })),
+];
+const list = only ? ALL.filter((p) => p.id === only) : ALL;
 if (!list.length) throw new Error(`No poster with id ${only}`);
 
 await mkdir(BUILD, { recursive: true });
@@ -30,7 +37,7 @@ for (const p of list) {
   if (!existsSync(heroPath(p.id))) missing.push(p.id);
   for (const [format, h] of [['post', 1350], ['story', 1920]]) {
     const file = resolve(BUILD, `${format}-${p.id}.html`);
-    await writeFile(file, poster(p, COMMON, format));
+    await writeFile(file, p.html(format));
     const page = await browser.newPage({ viewport: { width: 1080, height: h }, deviceScaleFactor: 2 });
     await page.goto(pathToFileURL(file).href);
     await page.evaluate(() => document.fonts.ready);
@@ -42,19 +49,21 @@ for (const p of list) {
 }
 
 if (!only) {
-  // Carousel PDF: one 1080×1350 page per poster.
-  const html = POSTERS.map((p) => poster(p, COMMON, 'post')
-    .replace(/^[\s\S]*?<body>/, '<section>').replace('</body></html>', '</section>'));
-  const head = poster(POSTERS[0], COMMON, 'post').match(/^[\s\S]*?<\/style>/)[0];
-  const file = resolve(BUILD, 'carousel.html');
-  await writeFile(file, `${head}<style>html,body{height:auto;overflow:visible}section{position:relative;width:1080px;height:1350px;overflow:hidden;page-break-after:always}</style></head><body>${html.join('')}</body></html>`);
-  const page = await browser.newPage();
-  await page.goto(pathToFileURL(file).href);
-  await page.evaluate(() => document.fonts.ready);
-  await page.pdf({ path: resolve(OUT, 'khazana-posters-carousel.pdf'), width: '1080px', height: '1350px', printBackground: true });
-  await page.close();
-  console.log('✓ carousel PDF');
+  // Carousel PDFs, one per series, built from the rendered post PNGs.
+  for (const series of [1, 2]) {
+    const ids = ALL.filter((p) => p.series === series).map((p) => p.id);
+    const imgs = ids.map((id) => `<img src="${pathToFileURL(resolve(OUT, `khazana-poster-${id}.png`)).href}">`).join('');
+    const file = resolve(BUILD, `carousel-${series}.html`);
+    await writeFile(file, `<!doctype html><style>*{margin:0}img{display:block;width:1080px;height:1350px;page-break-after:always}</style>${imgs}`);
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(file).href);
+    await page.waitForLoadState('load');
+    const name = series === 1 ? 'posters' : 'lifestyle';
+    await page.pdf({ path: resolve(OUT, `khazana-${name}-carousel.pdf`), width: '1080px', height: '1350px', printBackground: true });
+    await page.close();
+  }
+  console.log('✓ carousel PDFs');
 }
 
 await browser.close();
-if (missing.length) console.log(`\nPlaceholders used for: ${missing.join(', ')}. Drop the photos in posters/heroes/ (see concepts.md).`);
+if (missing.length) console.log(`\nPlaceholders used for: ${missing.join(', ')}. Drop the photos in posters/heroes/ (prompts: concepts.md, concepts-lifestyle.md).`);
