@@ -88,3 +88,13 @@ export const FIX = [
   fix('14', 'Who pays what?', 'Split. Done.', 'Fair to the\nlast rupee.', 'Settle any bill in one tap.'),
   fix('15', 'Foggy finances?', 'Clear view.', 'Know your\nnet worth.', 'Everything you own and owe, on one screen.'),
 ];
+
+// Series 4: problem → fix on a plain emerald studio backdrop. Prompts in
+// concepts-plain.md. Same layout as series 3.
+export const PLAIN = [
+  fix('16', 'Typing every\nspend?', 'Not anymore.', 'Captured\nfor you.', 'Spends picked up from your bank messages.'),
+  fix('17', 'Forgotten\nsubscriptions?', 'Snip.', 'See every\nrepeat payment.', 'Know what renews, before it does.'),
+  fix('18', 'Heavy EMIs?', 'Lighter\neach month.', 'See your\ndebt-free date.', 'Every loan and EMI, counting down.'),
+  fix('19', 'One bad month?', "You're covered.", 'Build your\nsafety net.', 'See how many months you could last.'),
+  fix('20', 'Dream too far?', 'Step by step.', 'Goals you\ncan climb.', 'Know how much to save each month.'),
+];
