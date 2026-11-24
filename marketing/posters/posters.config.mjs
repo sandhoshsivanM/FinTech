@@ -1,10 +1,7 @@
 /**
  * One entry per poster. Hero images go in heroes/<id>.png (see concepts.md).
- *
- * Headline halves are placed in % of the canvas so the same config works for
- * the 4:5 post and the 9:16 story. `left` is anchored by its right edge
- * (it ends just before the object); `right` is anchored by its left edge.
- * Move them per poster once the real hero image is in.
+ * Text is placed in % of the photo band, so one setting serves both the 4:5
+ * post and the 9:16 story. `\n` breaks a line. Optional `size` (px) per block.
  */
 export const COMMON = {
   tags: ['Private', 'Offline', 'Free'],
@@ -16,35 +13,48 @@ export const COMMON = {
   ],
 };
 
+// Positions are % of the 4:5 photo band. anchor: start | end | center
+// (which edge of the text sits on x). Tuned to the hero photos in heroes/.
 export const POSTERS = [
   {
-    id: '01',
-    left: 'Your money.', right: 'Stays home.',
-    sub: 'No cloud. No server. Encrypted on your phone.',
-    leftAt: { x: 38, y: 47 }, rightAt: { x: 62, y: 47 },
+    id: '01', // safe on palm: object x 37–68 %, y 32–63 %
+    text: [
+      { t: 'Your money.', x: 30.5, y: 44, anchor: 'end', size: 52 },
+      { t: 'Stays home.', x: 69.5, y: 44, size: 52 },
+    ],
+    sub: { t: 'No cloud. No server.\nEncrypted on your phone.', x: 69.8, y: 50 },
   },
   {
-    id: '02',
-    left: 'Find the leak.', right: 'Fix it.',
-    sub: 'Budgets that warn you before the month runs out.',
-    leftAt: { x: 36, y: 44 }, rightAt: { x: 64, y: 44 },
+    id: '02', // piggy bank: object x 22–84 %, y 23–67 %
+    text: [
+      { t: 'Find the leak.', x: 6, y: 13 },
+      { t: 'Fix it.', x: 6, y: 80 },
+    ],
+    sub: { t: 'Budgets that warn you\nbefore the month runs out.', x: 6.3, y: 86 },
   },
   {
-    id: '03',
-    left: 'Small steps.', right: 'Tall tree.',
-    sub: "Track every SIP and see where it's heading.",
-    leftAt: { x: 36, y: 56 }, rightAt: { x: 64, y: 56 },
+    id: '03', // jar: object x 27–73 %
+    text: [
+      { t: 'Small\nsteps.', x: 25, y: 46, anchor: 'end', size: 60 },
+      { t: 'Tall\ntree.', x: 75, y: 46, size: 60 },
+    ],
+    sub: { t: "Track every SIP and see where it's heading.", x: 50, y: 88, anchor: 'center' },
   },
   {
-    id: '04',
-    left: 'Split it.', right: 'Fairly.',
-    sub: 'Who owes what, settled in one tap.',
-    leftAt: { x: 30, y: 50 }, rightAt: { x: 70, y: 50 },
+    id: '04', // dosa fills the frame, so shrink it and use the top band
+    frame: { scale: 0.84, y: 15 },
+    text: [
+      { t: 'Split it.', x: 49, y: 11, anchor: 'end' },
+      { t: 'Fairly.', x: 51, y: 11 },
+    ],
+    sub: { t: 'Who owes what, settled in one tap.', x: 50, y: 16.5, anchor: 'center' },
   },
   {
-    id: '05',
-    left: 'Know your', right: 'number.',
-    sub: 'Everything you own and owe, on one screen.',
-    leftAt: { x: 38, y: 40 }, rightAt: { x: 62, y: 40 },
+    id: '05', // lighthouse: x 28–52 %, beam to the right y 20–45 %, receipts from y 60 %
+    text: [
+      { t: 'Know\nyour', x: 26, y: 36, anchor: 'end' },
+      { t: 'number.', x: 56, y: 50 },
+    ],
+    sub: { t: 'Everything you own and owe,\non one screen.', x: 56.3, y: 55.5 },
   },
 ];
