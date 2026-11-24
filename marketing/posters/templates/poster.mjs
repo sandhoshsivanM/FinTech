@@ -9,6 +9,8 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+// Circular with reach.mjs on purpose: both only call each other's functions at render time.
+import { quadMatrix, screenUrl } from './reach.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const url = (p) => pathToFileURL(resolve(ROOT, p)).href;
@@ -32,8 +34,8 @@ export function heroPath(id) {
 }
 
 /** Stand-in until the real photo is dropped in: brand-plate glow + outline. */
-function placeholder(id) {
-  return `<div class="ph"><div><b>heroes/${id}.png</b><br>photo goes here (see concepts.md)</div></div>`;
+function placeholder(id, wall) {
+  return `<div class="ph"${wall ? ` style="background:${wall}"` : ''}><div><b>heroes/${id}.png</b><br>photo goes here (see concepts.md)</div></div>`;
 }
 
 /**
@@ -63,19 +65,25 @@ export function poster(p, c, format = 'post') {
   const heroImg = hero
     ? `${format === 'story' && !framed ? `<img class="fill" src="${hero}">` : ''}
        <img class="hero${framed ? ' feather' : format === 'story' ? ' fade' : ''}" src="${hero}" style="left:${fx}px;top:${fy}px;width:${fw}px;height:${fh}px">`
-    : `<div class="hero" style="left:0;width:100%;top:${band.top}px;height:${band.h}px">${placeholder(p.id)}</div>`;
+    : `<div class="hero" style="left:0;width:100%;top:${band.top}px;height:${band.h}px">${placeholder(p.id, p.wall)}</div>`;
 
   const SHIFT = { start: '0', end: '-100%', center: '-50%' };
   const block = (cls, b, inner) => `<div class="${cls}" style="left:${(w * b.x) / 100}px;top:${y(b.y)}px;` +
     `transform:translate(${SHIFT[b.anchor ?? 'start']},-50%);text-align:${b.anchor === 'end' ? 'right' : b.anchor === 'center' ? 'center' : 'left'};` +
     `${b.w ? `width:${b.w}px;` : ''}${b.size ? `font-size:${b.size}px;` : ''}">${inner}</div>`;
-  const lines = (t) => esc(t).replace(/\n/g, '<br>');
+  // `*word*` marks the accent word (series 6); `\n` breaks a line.
+  const lines = (t) => esc(t).replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+
+  // Optional real app screen on a phone in the photo (corners in % of the band).
+  const screen = p.screen
+    ? `<div class="screen" style="transform:${quadMatrix(1170, 2532, p.screen.corners.map(([cx, cy]) => [(w * cx) / 100, y(cy)]))};border-radius:${p.screen.radius ?? 120}px"><img src="${screenUrl(p.screen.theme ?? 'light', p.screen.name)}"><i></i></div>`
+    : '';
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${font(300, 'Light')}${font(400, 'Regular')}${font(500, 'Medium')}${font(600, 'SemiBold')}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${w}px;height:${h}px;overflow:hidden;background:${T.canvas}}
-body{font-family:Anek,system-ui,sans-serif;color:${T.ink};position:relative;-webkit-font-smoothing:antialiased}
+body{font-family:Anek,system-ui,sans-serif;color:${p.ink ?? T.ink};position:relative;-webkit-font-smoothing:antialiased}
 .fill{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(50px) brightness(.7)}
 .hero{position:absolute;object-fit:cover}
 .fade{-webkit-mask-image:linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent)}
@@ -83,6 +91,9 @@ body{font-family:Anek,system-ui,sans-serif;color:${T.ink};position:relative;-web
 .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:${T.inkSoft};font-size:22px;line-height:1.5;
   background:radial-gradient(45% 38% at 50% 50%, ${T.plate}, ${T.canvas} 75%)}
 .ph div{border:1.5px dashed rgba(245,245,247,.25);border-radius:50%;width:300px;height:300px;display:grid;place-content:center;font-size:17px;padding:30px}
+.screen{position:absolute;left:0;top:0;width:1170px;height:2532px;transform-origin:0 0;overflow:hidden;background:#000}
+.screen img{width:100%;height:100%;display:block}
+.screen i{position:absolute;inset:0;background:linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 32%, transparent 33%)}
 .ph b{color:${T.gold};font-weight:500}
 /* Legibility: darken top and bottom edges, and a soft vignette. */
 .scrim{position:absolute;inset:0;pointer-events:none;
@@ -93,16 +104,20 @@ body{font-family:Anek,system-ui,sans-serif;color:${T.ink};position:relative;-web
 .top span:nth-child(3){font-weight:600;font-style:italic}
 .top .mark{margin-left:auto;display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;font-size:17px}
 .top .mark img{width:38px;height:38px}
-.hl{position:absolute;font-weight:300;font-size:${p.size ?? 66}px;letter-spacing:-.035em;line-height:1;white-space:nowrap;
+.hl{position:absolute;font-weight:${p.weight ?? 300};font-size:${p.size ?? 66}px;letter-spacing:-.035em;line-height:1;white-space:nowrap;
   text-shadow:0 2px 24px rgba(0,0,0,.55)}
-.sub{position:absolute;font-size:24px;line-height:1.3;color:${T.gold};font-weight:400;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 18px rgba(0,0,0,.75)}
+.hl em{font-style:normal}
+${p.flat ? '.hl,.sub,.top,.foot{text-shadow:none!important}.foot span{color:inherit!important;opacity:.75}' : ''}
+.hl em{font-style:normal;color:${p.accent ?? T.gold}}
+.sub{position:absolute;font-size:24px;line-height:1.3;color:${p.subColor ?? T.gold};font-weight:400;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 18px rgba(0,0,0,.75)}
 .foot{position:absolute;left:64px;right:64px;bottom:${format === 'story' ? 150 : 56}px;display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
 .foot b{display:block;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px}
 .foot span{display:block;font-size:14px;color:${T.inkSoft};line-height:1.3}
 
 </style></head><body>
 ${heroImg}
-<div class="scrim"></div>
+${screen}
+${p.flat ? '' : '<div class="scrim"></div>'}
 <div class="top">${c.tags.map((t) => `<span>${esc(t)}</span>`).join('')}
   <div class="mark"><img src="${MARK}">Khazana</div></div>
 ${p.text.map((b) => block('hl', b, lines(b.t))).join('')}

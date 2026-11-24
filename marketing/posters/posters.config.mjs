@@ -117,3 +117,28 @@ export const REACH = [
   r('27', 'dashboard', 'dark', 'Airplane mode?', 'Still works.', 'No internet needed. Your data never leaves your phone.', 'Go offline', LEFT),
   r('28', 'safety-net', 'dark', 'Rainy day?', 'Got you covered.', 'See how many months you could last.', 'Build your net', LEFT, 'dark'),
 ];
+
+// Series 6: tiny world, New Year 2027 (Winter-2026 pattern). Prompts in
+// concepts-tiny.md. Headline upper-left with one *accent* word; on gold walls
+// the type turns dark so it stays readable.
+const DARK = { ink: '#111214', accent: '#0D3D2B', subColor: '#111214' };
+const tiny = (id, wall, head, sub, extra = {}) => ({
+  id, wall, weight: 500, flat: true, subColor: '#F5F5F7',
+  text: [
+    { t: 'NEW YEAR\n2027  //', x: 6, y: 13, size: 17 },
+    { t: head, x: 6, y: 22, size: 64 },
+  ],
+  sub: { t: sub, x: 6.2, y: 29.5 },
+  ...extra,
+});
+export const TINY = [
+  tiny('29', '#1C6FFB', 'Sail Through\n*Month-End.*', 'Budgets that keep you afloat.'),
+  tiny('30', '#1F5C46', 'Climb *Higher*\nEvery Month.', 'Small SIPs, steady steps.'),
+  tiny('31', '#D5A94E', 'Fall-proof\nYour *2027.*', 'Build a safety net that holds.', DARK),
+  tiny('32', '#1F5C46', 'Home Is Where\nYour Money *Stays.*', 'Offline. Encrypted. On your phone.'),
+  tiny('33', '#D5A94E', 'Fair *Share.*\nEvery Time.', 'Split any bill to the last rupee.', DARK),
+  tiny('34', '#1C6FFB', 'Know How *Tall*\nYou Stand.', 'Your net worth, in one view.', {
+    // Stand-in corners until the photo is in.
+    screen: { name: 'dashboard', theme: 'light', corners: [[50, 34], [80, 34], [80, 86], [50, 86]] },
+  }),
+];
