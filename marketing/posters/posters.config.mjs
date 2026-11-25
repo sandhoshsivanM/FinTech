@@ -22,7 +22,7 @@ export const POSTERS = [
       { t: 'Your money.', x: 30.5, y: 44, anchor: 'end', size: 52 },
       { t: 'Stays home.', x: 69.5, y: 44, size: 52 },
     ],
-    sub: { t: 'No cloud. No server.\nEncrypted on your phone.', x: 69.8, y: 50 },
+    sub: { t: 'No cloud. No server.\nEncrypted on your phone.', x: 69.8, y: 51.5 },
   },
   {
     id: '02', // piggy bank: object x 22–84 %, y 23–67 %
@@ -115,7 +115,7 @@ export const PLAIN = [
   plain('17', 'Forgotten\nsubscriptions?', 'Snip.', 'See every\nrepeat payment.', 'Know what renews, before it does.'),
   plain('18', 'Heavy EMIs?', 'Lighter\neach month.', 'See your\ndebt-free date.', 'Every loan and EMI, counting down.'),
   { ...plain('19', 'One bad month?', "You're covered.", 'Build your\nsafety net.', 'See how many months you could last.'),
-    sub: { t: 'See how many months you could last.', x: 6.2, y: 28.6, w: 640 } },
+    sub: { t: 'See how many months\nyou could last.', x: 6.2, y: 34, w: 400 } },
   plain('20', 'Dream too far?', 'Step by step.', 'Goals you\ncan climb.', 'Know how much to save each month.'),
 ];
 

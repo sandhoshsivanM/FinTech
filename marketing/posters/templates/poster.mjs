@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { screenFx } from './screen-fx.mjs';
+import { type } from './type.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const url = (p) => pathToFileURL(resolve(ROOT, p)).href;
@@ -43,6 +44,7 @@ function placeholder(id, wall) {
  * @param {'post'|'story'} format  post = 1080×1350, story = 1080×1920
  */
 export function poster(p, c, format = 'post') {
+  const TY = type(p.type);
   const w = 1080;
   const h = format === 'story' ? 1920 : 1350;
   const hero = existsSync(heroPath(p.id)) ? pathToFileURL(heroPath(p.id)).href : null;
@@ -78,7 +80,7 @@ export function poster(p, c, format = 'post') {
   const screen = sfx ? sfx.html : '';
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-${font(300, 'Light')}${font(400, 'Regular')}${font(500, 'Medium')}${font(600, 'SemiBold')}
+${font(300, 'Light')}${font(400, 'Regular')}${font(500, 'Medium')}${font(600, 'SemiBold')}${TY.head ? TY.faces : ''}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${w}px;height:${h}px;overflow:hidden;background:${T.canvas}}
 body{font-family:Anek,system-ui,sans-serif;color:${p.ink ?? T.ink};position:relative;-webkit-font-smoothing:antialiased}
@@ -102,11 +104,10 @@ ${sfx ? sfx.css : ''}
 .top span:nth-child(3){font-weight:600;font-style:italic}
 .top .mark{margin-left:auto;display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;font-size:17px}
 .top .mark img{width:38px;height:38px}
-.hl{position:absolute;font-weight:${p.weight ?? 300};font-size:${p.size ?? 66}px;letter-spacing:-.035em;line-height:1;white-space:nowrap;
+.hl{position:absolute;font-weight:${p.weight ?? 300};font-size:${p.size ?? 66}px;letter-spacing:-.035em;font-family:${TY.head ?? 'Anek'};${TY.headVar ?? ''};line-height:1;white-space:nowrap;
   text-shadow:0 2px 24px rgba(0,0,0,.55)}
-.hl em{font-style:normal}
 ${p.flat ? '.hl,.sub,.top,.foot{text-shadow:none!important}.foot span{color:inherit!important;opacity:.75}' : ''}
-.hl em{font-style:normal;color:${p.accent ?? T.gold}}
+.hl em{font-style:${TY.accentItalic ? 'italic' : 'normal'};color:${p.accent ?? T.gold}}
 .sub{position:absolute;font-size:24px;line-height:1.3;color:${p.subColor ?? T.gold};font-weight:400;text-shadow:0 1px 3px rgba(0,0,0,.55),0 2px 18px rgba(0,0,0,.75)}
 .foot{position:absolute;left:64px;right:64px;bottom:${format === 'story' ? 150 : 56}px;display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
 .foot b{display:block;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px}

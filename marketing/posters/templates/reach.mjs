@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { heroPath } from './poster.mjs';
 import { screenFx } from './screen-fx.mjs';
+import { type } from './type.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const url = (p) => pathToFileURL(resolve(ROOT, p)).href;
@@ -77,15 +78,16 @@ export function reach(p, format = 'post') {
   const fx = screenFx({ id: p.id, screen: p.screen, hero, w, y, top });
   const screen = fx.html;
 
+  const T = type(p.type);
   const t = p.text;
   const shift = { start: '0', end: '-100%', center: '-50%' }[t.anchor ?? 'start'];
   const align = t.anchor === 'end' ? 'right' : t.anchor === 'center' ? 'center' : 'left';
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-${font(400, 'Regular')}${font(500, 'Medium')}${font(600, 'SemiBold')}${font(700, 'Bold')}
+${T.faces}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${w}px;height:${h}px;overflow:hidden;background:#0E0E10}
-body{font-family:Anek,system-ui,sans-serif;color:${ink};position:relative;-webkit-font-smoothing:antialiased}
+body{font-family:${T.body},system-ui,sans-serif;color:${ink};position:relative;-webkit-font-smoothing:antialiased}
 .fill{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(50px) brightness(.85)}
 .hero{position:absolute;left:0;width:1080px;height:1350px;object-fit:cover}
 .fade{-webkit-mask-image:linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent)}
@@ -93,11 +95,11 @@ body{font-family:Anek,system-ui,sans-serif;color:${ink};position:relative;-webki
 .ph div{position:absolute;left:60px;bottom:200px;border:1.5px dashed #ffffff66;border-radius:20px;padding:28px 36px}
 .ph b{color:#fff;font-weight:600}
 ${fx.css}
-.word{position:absolute;left:64px;top:${story ? 150 : 60}px;display:flex;align-items:center;gap:14px;font-weight:700;font-size:40px;letter-spacing:-.01em}
+.word{position:absolute;left:64px;top:${story ? 150 : 60}px;display:flex;align-items:center;gap:14px;font-size:40px;${T.word}}
 .word img{width:54px;height:54px;filter:drop-shadow(0 3px 8px rgba(0,0,0,.2))}
 .txt{position:absolute;transform:translate(${shift},-50%);text-align:${align};width:${t.w ?? 460}px}
-.txt .eb{font-weight:500;font-size:30px;color:${accent};margin-bottom:6px}
-.txt .hl{font-weight:700;font-size:${t.size ?? 60}px;line-height:1.02;letter-spacing:-.02em;text-wrap:balance}
+.txt .eb{font-size:30px;${T.eb};color:${accent};margin-bottom:6px}
+.txt .hl{font-size:${Math.round((t.size ?? 60) * T.hlScale)}px;${T.hl};text-wrap:balance}
 .txt .sub{font-size:23px;line-height:1.3;margin-top:14px;opacity:.9;text-wrap:balance}
 .cta{position:absolute;left:64px;bottom:${story ? 150 : 56}px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:21px}
 .cta svg{width:26px;height:26px}
