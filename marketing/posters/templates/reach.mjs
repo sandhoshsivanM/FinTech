@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { heroPath } from './poster.mjs';
+import { screenFx } from './screen-fx.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const url = (p) => pathToFileURL(resolve(ROOT, p)).href;
@@ -72,19 +73,9 @@ export function reach(p, format = 'post') {
     ? `${story ? `<img class="fill" src="${hero}">` : ''}<img class="hero${story ? ' fade' : ''}" src="${hero}" style="top:${top}px">`
     : `<div class="hero ph" style="top:${top}px"><div><b>heroes/${p.id}.png</b><br>photo goes here<br>(see concepts-reach.md)</div></div>`;
 
-  // Real app screen, warped onto the phone's black screen.
-  const px = p.screen.corners.map(([cx, cy]) => [(w * cx) / 100, y(cy)]);
-  const mat = quadMatrix(SCREEN_W, SCREEN_H, px);
-  // Optional clip (polygon in % of the band) hides the screen where a hand
-  // or pocket sits in front of the phone.
-  const maskFile = resolve(import.meta.dirname, '..', 'heroes', 'masks', `${p.id}.png`);
-  const clip = p.screen.clip
-    ? `clip-path:polygon(${p.screen.clip.map(([cx, cy]) => `${(w * cx) / 100}px ${y(cy)}px`).join(',')})`
-    : p.screen.mask && hero && existsSync(maskFile)
-      ? `-webkit-mask:url(data:image/png;base64,${readFileSync(maskFile).toString('base64')}) 0 ${top}px/1080px 1350px no-repeat`
-      : '';
-  const screen = `<div style="position:absolute;inset:0;${clip}"><div class="screen" style="transform:${mat};border-radius:${p.screen.radius ?? 120}px">
-    <img src="${screenUrl(p.screen.theme ?? 'light', p.screen.name)}"><i></i></div></div>`;
+  // Real app screen, lit and textured to match the photo (screen-fx.mjs).
+  const fx = screenFx({ id: p.id, screen: p.screen, hero, w, y, top });
+  const screen = fx.html;
 
   const t = p.text;
   const shift = { start: '0', end: '-100%', center: '-50%' }[t.anchor ?? 'start'];
@@ -101,10 +92,7 @@ body{font-family:Anek,system-ui,sans-serif;color:${ink};position:relative;-webki
 .ph{display:grid;place-items:center;text-align:center;color:#ffffffaa;font-size:20px;line-height:1.5;background:#1C6FFB}
 .ph div{position:absolute;left:60px;bottom:200px;border:1.5px dashed #ffffff66;border-radius:20px;padding:28px 36px}
 .ph b{color:#fff;font-weight:600}
-.screen{position:absolute;left:0;top:0;width:${SCREEN_W}px;height:${SCREEN_H}px;transform-origin:0 0;overflow:hidden;background:#000}
-.screen img{width:100%;height:100%;display:block}
-/* Glass: a soft diagonal sheen so the screen sits behind glass, not on top. */
-.screen i{position:absolute;inset:0;background:linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 32%, transparent 33%, transparent 100%)}
+${fx.css}
 .word{position:absolute;left:64px;top:${story ? 150 : 60}px;display:flex;align-items:center;gap:14px;font-weight:700;font-size:40px;letter-spacing:-.01em}
 .word img{width:54px;height:54px;filter:drop-shadow(0 3px 8px rgba(0,0,0,.2))}
 .txt{position:absolute;transform:translate(${shift},-50%);text-align:${align};width:${t.w ?? 460}px}

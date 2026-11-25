@@ -9,8 +9,7 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-// Circular with reach.mjs on purpose: both only call each other's functions at render time.
-import { quadMatrix, screenUrl } from './reach.mjs';
+import { screenFx } from './screen-fx.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const url = (p) => pathToFileURL(resolve(ROOT, p)).href;
@@ -75,9 +74,8 @@ export function poster(p, c, format = 'post') {
   const lines = (t) => esc(t).replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
 
   // Optional real app screen on a phone in the photo (corners in % of the band).
-  const screen = p.screen
-    ? `<div class="screen" style="transform:${quadMatrix(1170, 2532, p.screen.corners.map(([cx, cy]) => [(w * cx) / 100, y(cy)]))};border-radius:${p.screen.radius ?? 120}px"><img src="${screenUrl(p.screen.theme ?? 'light', p.screen.name)}"><i></i></div>`
-    : '';
+  const sfx = p.screen ? screenFx({ id: p.id, screen: p.screen, hero, w, y, top: band.top }) : null;
+  const screen = sfx ? sfx.html : '';
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${font(300, 'Light')}${font(400, 'Regular')}${font(500, 'Medium')}${font(600, 'SemiBold')}
@@ -91,9 +89,7 @@ body{font-family:Anek,system-ui,sans-serif;color:${p.ink ?? T.ink};position:rela
 .ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:${T.inkSoft};font-size:22px;line-height:1.5;
   background:radial-gradient(45% 38% at 50% 50%, ${T.plate}, ${T.canvas} 75%)}
 .ph div{border:1.5px dashed rgba(245,245,247,.25);border-radius:50%;width:300px;height:300px;display:grid;place-content:center;font-size:17px;padding:30px}
-.screen{position:absolute;left:0;top:0;width:1170px;height:2532px;transform-origin:0 0;overflow:hidden;background:#000}
-.screen img{width:100%;height:100%;display:block}
-.screen i{position:absolute;inset:0;background:linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 32%, transparent 33%)}
+${sfx ? sfx.css : ''}
 .badge{position:absolute;display:grid;place-items:center;background:radial-gradient(120% 120% at 35% 25%,#F6EEDB,#E4D6B4);box-shadow:inset 0 0 0 2px #C99A3D,inset 0 -3px 6px rgba(120,90,40,.25)}
 .badge img{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 .ph b{color:${T.gold};font-weight:500}

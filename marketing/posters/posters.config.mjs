@@ -134,7 +134,7 @@ const grow = (q, k = 0.045) => {
   return q.map(([x, y], i) => [+(x + s[i][0] * dx).toFixed(2), +(y + s[i][1] * dy).toFixed(2)]);
 };
 const r = (id, name, eyebrow, headline, sub, cta, corners, text, extra = {}) =>
-  ({ id, screen: { name, theme: 'light', corners: CORNERS[id] ?? grow(corners), mask: true, ...extra.screen }, eyebrow, headline, sub, cta, text, ink: extra.ink });
+  ({ id, screen: { name, theme: 'light', corners: CORNERS[id]?.q ?? CORNERS[id] ?? grow(corners), light: { ...CORNERS[id]?.light, ...extra.light }, mask: true, ...extra.screen }, eyebrow, headline, sub, cta, text, ink: extra.ink });
 export const REACH = [
   r('21', 'dashboard', 'The first', 'Look of the day.', 'Your whole money picture, every morning.', 'Open Khazana',
     [[59, 27], [79.3, 26.8], [79.3, 64.7], [58.8, 64.7]], { x: 6, y: 28, w: 440 }),

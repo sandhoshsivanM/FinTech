@@ -31,7 +31,8 @@ const ROUTES = process.env.ROUTES?.split(',').map((r) => [r, `/${r}`]) ?? [
   ['import', '/import'],
   ['add', '/add'],
 ];
-const VIEW = { width: 390, height: 844 };
+// VIEW_H shortens the viewport, e.g. 797 to leave room for a 47 pt phone status bar.
+const VIEW = { width: 390, height: Number(process.env.VIEW_H ?? 844) };
 
 const prefs = {
   'khazana-tour-done': '1',

@@ -14,6 +14,9 @@
  *  - writes heroes/masks/<id>.png: white where the black screen is visible.
  *    The real screen is drawn through this mask, so fingers, thumbs and
  *    pockets in front of the phone stay in front.
+ *  - writes heroes/masks/<id>.shadow.png: a soft shadow those occluders cast
+ *    onto the screen, and samples the light around the phone (tint, level,
+ *    dir) into corners.json.
  * Prints the corners as JSON for posters.config.mjs.
  */
 import { chromium } from 'playwright';
@@ -111,6 +114,36 @@ for (const id of process.argv.slice(2)) {
       bl = ext(tl, bl); br = ext(tr, br);
     }
 
+    // Light around the phone: average colour of a strip just outside each
+    // side (skipping dark pixels: bezel, fingers' shadows).
+    const strip = (pts) => {
+      let r = 0, gg = 0, bb2 = 0, n = 0;
+      for (const [x, y] of pts) {
+        const xi = Math.round(x), yi = Math.round(y);
+        if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+        const i = (yi * W + xi) * 4;
+        if (Math.max(d[i], d[i + 1], d[i + 2]) < 40) continue;
+        r += d[i]; gg += d[i + 1]; bb2 += d[i + 2]; n++;
+      }
+      return n ? [r / n, gg / n, bb2 / n] : null;
+    };
+    const along = (a, z, off, nx, ny) => {
+      const out = [];
+      for (let k = 0.15; k <= 0.85; k += 0.02) for (let o = off; o < off * 2; o += 2)
+        out.push([a[0] + (z[0] - a[0]) * k + nx * o, a[1] + (z[1] - a[1]) * k + ny * o]);
+      return out;
+    };
+    const off = width * 0.12;
+    const sides = { l: strip(along(tl, bl, off, -1, 0)), r: strip(along(tr, br, off, 1, 0)),
+      t: strip(along(tl, tr, off, 0, -1)), b: strip(along(bl, br, off, 0, 1)) };
+    const lum = (c) => (c ? 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] : null);
+    const got = Object.values(sides).filter(Boolean);
+    const avg = [0, 1, 2].map((j) => got.reduce((s, c) => s + c[j], 0) / got.length);
+    const side = (k) => lum(sides[k]) ?? lum(avg);
+    const dir = [side('r') - side('l'), side('b') - side('t')]; // points toward the brighter side
+    const light = { tint: avg.map(Math.round), level: +(lum(avg) / 255).toFixed(3),
+      dir: dir.map((v) => +(v / 255).toFixed(3)) };
+
     // Mask: the visible dark region, grown 2 px so no dark fringe shows.
     const m = g.createImageData(W, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -123,12 +156,26 @@ for (const id of process.argv.slice(2)) {
       m.data[i] = m.data[i + 1] = m.data[i + 2] = 255; m.data[i + 3] = on ? 255 : 0;
     }
     g.putImageData(m, 0, 0);
+
+    // Contact shadow: whatever covers the screen quad (fingers, pocket),
+    // blurred, kept only where the screen is visible.
+    const mk = () => { const k = document.createElement('canvas'); k.width = W; k.height = H; return k; };
+    const occ = mk(), og = occ.getContext('2d');
+    og.fillStyle = '#000'; og.beginPath();
+    [tl, tr, br, bl].forEach(([x, y], i) => (i ? og.lineTo(x, y) : og.moveTo(x, y)));
+    og.closePath(); og.fill();
+    og.globalCompositeOperation = 'destination-out'; og.drawImage(c, 0, 0);
+    const sh = mk(), sg = sh.getContext('2d');
+    sg.filter = `blur(${Math.round(width * 0.05)}px)`; sg.drawImage(occ, 0, 0); sg.filter = 'none';
+    sg.globalCompositeOperation = 'destination-in'; sg.drawImage(c, 0, 0);
+    const shadow = sh.toDataURL('image/png');
     const pc = ([x, y]) => [+(100 * x / W).toFixed(2), +(100 * y / H).toFixed(2)];
-    return { q: [tl, tr, br, bl].map(pc), extended, mask: c.toDataURL('image/png') };
+    return { q: [tl, tr, br, bl].map(pc), light, extended, shadow, mask: c.toDataURL('image/png') };
   }, { PHONE_RATIO, BEZEL });
   await writeFile(resolve(HEROES, 'masks', `${id}.png`), Buffer.from(r.mask.split(',')[1], 'base64'));
-  out[id] = r.q;
-  console.log(id, JSON.stringify(r.q), r.extended ? '(extended)' : '');
+  await writeFile(resolve(HEROES, 'masks', `${id}.shadow.png`), Buffer.from(r.shadow.split(',')[1], 'base64'));
+  out[id] = { q: r.q, light: r.light };
+  console.log(id, JSON.stringify(r.q), JSON.stringify(r.light), r.extended ? '(extended)' : '');
 }
 await b.close();
 await writeFile(resolve(HEROES, 'masks', 'corners.json'), JSON.stringify(out, null, 1) + '\n');
