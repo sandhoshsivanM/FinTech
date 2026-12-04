@@ -1,6 +1,6 @@
 // DateInput and Combobox — the two controls that exist because their native
 // equivalents cannot be formatted or themed.
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -291,5 +291,64 @@ describe('DateInput — bare variant', () => {
   test('the full variant keeps its chrome', () => {
     render(<DateInput value="2026-08-08" onChange={() => {}} aria-label="Date" />);
     expect(screen.getByLabelText('Date').className).toMatch(/rounded-\[var\(--radius-card\)\]/);
+  });
+});
+
+describe('DateInput — calendar button on touch and toggle', () => {
+  const realMatchMedia = globalThis.matchMedia;
+  const touch = (coarse: boolean) => {
+    globalThis.matchMedia = ((q: string) => ({
+      matches: coarse && q.includes('coarse'), media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof matchMedia;
+  };
+  afterEach(() => { globalThis.matchMedia = realMatchMedia; });
+
+  test('on touch the native date input covers the button and takes the tap', () => {
+    touch(true);
+    render(<DateHarness initial="2026-08-08" />);
+    const native = screen.getByTestId('native-date') as HTMLInputElement;
+    // Tappable: no pointer-events-none, real size, one "Open calendar" control.
+    expect(native.className).not.toContain('pointer-events-none');
+    expect(native.className).toContain('w-9');
+    expect(screen.getAllByLabelText('Open calendar')).toEqual([native]);
+  });
+
+  test('on touch, picking in the native picker commits the value', async () => {
+    touch(true);
+    render(<DateHarness initial="2026-08-08" />);
+    const native = screen.getByTestId('native-date') as HTMLInputElement;
+    const { fireEvent } = await import('@testing-library/react');
+    fireEvent.change(native, { target: { value: '2026-11-21' } });
+    expect(committed()).toBe('2026-11-21');
+    expect(box().value).toBe('21/11/2026');
+  });
+
+  test('on touch no in-app popover opens', async () => {
+    touch(true);
+    const user = userEvent.setup();
+    render(<DateHarness initial="2026-08-08" />);
+    await user.click(screen.getByTestId('native-date'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('with a mouse, the calendar button closes the popover it opened', async () => {
+    touch(false);
+    const user = userEvent.setup();
+    render(<DateHarness initial="2026-08-09" />);
+    await user.click(screen.getByLabelText('Open calendar'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Open calendar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('a press outside the field closes the popover', async () => {
+    touch(false);
+    const user = userEvent.setup();
+    render(<div><DateHarness initial="2026-08-09" /><p>elsewhere</p></div>);
+    await user.click(screen.getByLabelText('Open calendar'));
+    await user.click(screen.getByText('elsewhere'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
