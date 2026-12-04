@@ -10,10 +10,11 @@
  * and masked by `fmt` on the way out, so ghost mode and display currency apply
  * everywhere at once.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type Decimal from 'decimal.js';
-import { ChevronRight, PiggyBank, Home, Car, Plane, GraduationCap, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PiggyBank, Home, Car, Plane, GraduationCap, Target } from 'lucide-react';
 import { useApp } from '@khazana/screens/store';
 import { D, ZERO } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
@@ -48,8 +49,8 @@ const GOAL_ICON: Record<GoalType, ReactNode> = {
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** The dashboard's card shell: title row over a hairline, body below. */
-function BoardCard({ title, sub, href, className, children }: {
-  title: string; sub?: string; href?: string; className?: string; children: ReactNode;
+function BoardCard({ title, sub, href, action, className, children }: {
+  title: string; sub?: string; href?: string; action?: ReactNode; className?: string; children: ReactNode;
 }) {
   return (
     <section className={`card flex flex-col min-w-0 ${className ?? ''}`}>
@@ -58,9 +59,10 @@ function BoardCard({ title, sub, href, className, children }: {
           <CardTitle as="h3" className="fs-16 font-medium tracking-[-0.01em]">{title}</CardTitle>
           {sub && <p className="text-xs text-muted mt-0.5 truncate">{sub}</p>}
         </div>
+        {action && <div className="ml-auto flex items-center gap-0.5">{action}</div>}
         {href && (
           <Link href={href} aria-label={`Open ${title}`}
-            className="ml-auto focus-ring grid place-items-center w-8 h-8 rounded-full text-muted hover:bg-fill hover:text-ink transition-colors">
+            className={`${action ? '' : 'ml-auto '}focus-ring grid place-items-center w-8 h-8 rounded-full text-muted hover:bg-fill hover:text-ink transition-colors`}>
             <ChevronRight size={16} />
           </Link>
         )}
@@ -135,6 +137,15 @@ export function useChartBoardWidgets({ month, now, netWorth, investments, liabil
   const mLabel = SHORT_MONTHS[new Date(month.start).getMonth()];
   const prevLabel = SHORT_MONTHS[new Date(shiftMonths(month.start, -1).start).getMonth()];
   const isCurrent = now >= month.start && now <= month.end;
+  const router = useRouter();
+
+  // The Cash flow card steps its own six-month window, relative to the month
+  // the dashboard is showing. Before, the only way to move it was the month
+  // switcher at the top of the page — nothing on the card itself responded.
+  const [flowShift, setFlowShift] = useState(0);
+  const flowEnd = shiftMonths(month.start, flowShift);
+  const flowAtNow = flowEnd.start <= now && now <= flowEnd.end;
+  const flowWindow = useMemo(() => monthlyFlow(txns, flowEnd.start, 6), [txns, flowEnd.start]);
 
   // The passes over every transaction only care which *day* it is, so they
   // are keyed on the day rather than on `now`, which ticks every minute. The
@@ -277,8 +288,25 @@ export function useChartBoardWidgets({ month, now, netWorth, investments, liabil
     ),
 
       cashFlow: (
-      <BoardCard title="Cash flow" sub="Each month's income, split into spent and saved" href="/reports">
-        <Headline value={money(data.flow6.reduce((s, m) => s.plus(m.income.minus(m.expense)), ZERO))}>
+      <BoardCard
+        title="Cash flow"
+        sub={`${flowWindow[0].label}–${flowWindow[5].label} ${new Date(flowEnd.start).getFullYear()} · income, spent and saved`}
+        href="/reports"
+        action={(
+          <>
+            <button type="button" aria-label="Earlier months" onClick={() => setFlowShift((n) => n - 1)}
+              className="focus-ring grid place-items-center w-8 h-8 rounded-full text-muted hover:bg-fill hover:text-ink transition-colors touch-manipulation">
+              <ChevronLeft size={16} />
+            </button>
+            <button type="button" aria-label="Later months" disabled={flowAtNow || flowEnd.start > now}
+              onClick={() => setFlowShift((n) => n + 1)}
+              className="focus-ring grid place-items-center w-8 h-8 rounded-full text-muted hover:bg-fill hover:text-ink transition-colors touch-manipulation disabled:opacity-30 disabled:pointer-events-none">
+              <ChevronRight size={16} />
+            </button>
+          </>
+        )}
+      >
+        <Headline value={money(flowWindow.reduce((s, m) => s.plus(m.income.minus(m.expense)), ZERO))}>
           <span className="fs-12.5 text-muted">saved over six months</span>
         </Headline>
         <div className="flex flex-wrap gap-x-3.5 gap-y-1 fs-12 text-ink-soft">
@@ -286,8 +314,8 @@ export function useChartBoardWidgets({ month, now, netWorth, investments, liabil
           <span className="inline-flex items-center gap-1.5"><span className="w-[7px] h-[7px] rounded-full bg-data-green" />Saved</span>
         </div>
         <BlockStack
-          ariaLabel="Income split into spent and saved, last six months"
-          columns={data.flow6.map((m) => ({
+          ariaLabel={`Income split into spent and saved, ${flowWindow[0].label} to ${flowWindow[5].label}`}
+          columns={flowWindow.map((m) => ({
             label: m.label,
             total: { label: 'Income', value: m.income.toNumber(), color: 'var(--data-blue)' },
             parts: [
@@ -397,6 +425,11 @@ export function useChartBoardWidgets({ month, now, netWorth, investments, liabil
             today={isCurrent ? new Date(now).getDate() : null}
             format={money}
             monthLabel={mLabel}
+            onOpenDay={(date) => {
+              const d = new Date(month.start);
+              const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+              router.push(`/calendar?day=${key}`);
+            }}
           />
           <dl className="grid gap-3.5 m-0">
             <div><dt className="fs-12 text-muted">Spent so far</dt><dd className="m-0 fs-20 tracking-[-0.02em] tnum">{money(data.spentSoFar)}</dd></div>

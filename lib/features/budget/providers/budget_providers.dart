@@ -24,18 +24,30 @@ final budgetListProvider = StreamProvider<List<Budget>>((ref) {
 
 /// Budgets evaluated against the current month's spend (PRD §7C: computed on
 /// read, never stored).
-final budgetProgressProvider = Provider<List<BudgetProgress>>((ref) {
+final budgetProgressProvider = Provider<List<BudgetProgress>>(
+  (ref) => ref.watch(budgetProgressForMonthProvider(_monthOf(DateTime.now()))),
+);
+
+/// Budgets evaluated against any month's spend, keyed by the month's 1st.
+///
+/// The Calendar shows whichever month you step to; its budget panel read
+/// [budgetProgressProvider] and so kept showing this month's figures under a
+/// grid for March.
+final budgetProgressForMonthProvider =
+    Provider.family<List<BudgetProgress>, DateTime>((ref, month) {
   final budgets = ref.watch(budgetListProvider).valueOrNull ?? const [];
   final txnState = ref.watch(transactionListProvider);
   final calc = ref.watch(budgetCalculatorProvider);
   final List<Txn> txns =
       txnState is TransactionData ? txnState.transactions : const <Txn>[];
-  final (first, last) = calc.monthRange(DateTime.now());
+  final (first, last) = calc.monthRange(month);
   return [
     for (final b in budgets)
       calc.evaluate(b, calc.spent(txns, b.categoryId, first, last)),
   ];
 });
+
+DateTime _monthOf(DateTime d) => DateTime(d.year, d.month);
 
 /// Budget CRUD + 50/30/20 quick-start (PRD §7A).
 final budgetActionsProvider = Provider<BudgetActions>((ref) => BudgetActions(ref));

@@ -48,7 +48,11 @@ class _CalendarLedgerScreenState extends ConsumerState<CalendarLedgerScreen> {
     // Deferred: changing a provider while the tree is being torn down is not
     // allowed either.
     final wide = _wide;
-    Future.microtask(() => wide.state = false);
+    // The provider may be gone by then (its scope torn down with the app or a
+    // test), and writing to a disposed controller throws.
+    Future.microtask(() {
+      if (wide.mounted) wide.state = false;
+    });
     super.dispose();
   }
 
@@ -106,38 +110,40 @@ class _WideLayout extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 250,
-                child: Column(children: const [_MonthTotalsCard()]),
+        // A plain top-aligned Row. It sat in an IntrinsicHeight, which asks
+        // every child for its intrinsic height — and the calendar's
+        // shrink-wrapped GridView cannot answer, so the wide layout (every
+        // desktop window, tablets, landscape) failed to lay out at all.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 250,
+              child: Column(children: const [_MonthTotalsCard()]),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: _CalendarCard(
+                onTapDay: (day) =>
+                    ref.read(selectedDayProvider.notifier).state = day,
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: _CalendarCard(
-                  onTapDay: (day) =>
-                      ref.read(selectedDayProvider.notifier).state = day,
-                ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            SizedBox(
+              width: 330,
+              child: Column(
+                children: [
+                  GlassCard(
+                    child: selected == null
+                        ? const _EmptyHint('Select a day to see its ledger.')
+                        : _DayDetail(day: selected),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const _BudgetTracker(),
+                ],
               ),
-              const SizedBox(width: AppSpacing.md),
-              SizedBox(
-                width: 330,
-                child: Column(
-                  children: [
-                    GlassCard(
-                      child: selected == null
-                          ? const _EmptyHint('Select a day to see its ledger.')
-                          : _DayDetail(day: selected),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    const _BudgetTracker(),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
@@ -661,7 +667,10 @@ class _BudgetTracker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progress = ref.watch(budgetProgressProvider);
+    final cursor = ref.watch(monthCursorProvider);
+    final progress = ref.watch(
+      budgetProgressForMonthProvider(DateTime(cursor.year, cursor.month)),
+    );
     final categories = ref.watch(categoryListProvider).valueOrNull ?? const [];
     final byId = {for (final c in categories) c.id: c.name};
     if (progress.isEmpty) return const SizedBox.shrink();
