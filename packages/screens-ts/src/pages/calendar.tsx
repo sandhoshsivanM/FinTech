@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Paperclip } from 'lucide-react';
 import { useApp } from '@khazana/screens/store';
 import { D, ZERO } from '@khazana/domain/money';
@@ -29,6 +29,17 @@ export default function CalendarPage() {
   const today = new Date();
   const [cursor, setCursor] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState<string | null>(null);
+
+  // `?day=yyyy-MM-dd` opens on that day — the dashboard's Daily spending card
+  // links here when a day is tapped twice. Read after mount, so the static
+  // export and the first client render agree.
+  useEffect(() => {
+    const day = new URLSearchParams(window.location.search).get('day');
+    const m = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null;
+    if (!m) return;
+    setCursor(new Date(Number(m[1]), Number(m[2]) - 1, 1));
+    setSelected(day);
+  }, []);
 
   const ledgers = useMemo(() => aggregateByDay(txns), [txns]);
 

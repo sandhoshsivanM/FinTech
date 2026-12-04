@@ -1,5 +1,5 @@
 // Guards for the dashboard chart board's components.
-import { describe, test, expect, beforeEach } from 'vitest';
+import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { SplitBar } from '@khazana/ui/charts/SplitBar';
 import { DotMatrix } from '@khazana/ui/charts/DotMatrix';
@@ -128,10 +128,30 @@ describe('SpendCalendar', () => {
   test('pads to the first weekday and leaves future days empty', () => {
     const { container } = render(<SpendCalendar format={fmt} monthLabel="Oct" firstWeekday={4} today={2}
       days={[{ date: 1, value: 33200 }, { date: 2, value: 960 }, { date: 3, value: null }]} />);
-    const grid = screen.getByRole('img');
+    const grid = screen.getByRole('group', { name: 'Spending per day in Oct' });
     // 7 weekday headers + 4 pad cells + 3 days.
     expect(grid.children).toHaveLength(14);
     expect(container.querySelectorAll('.border-dashed')).toHaveLength(1);
+  });
+
+  test('a tap selects a day and shows its amount; no mouse needed', () => {
+    render(<SpendCalendar format={fmt} monthLabel="Oct" firstWeekday={0} today={null}
+      days={[{ date: 1, value: 300 }, { date: 2, value: 960 }]} />);
+    const day2 = screen.getByRole('button', { name: '2 Oct · ₹960' });
+    fireEvent.click(day2); // a click with no hover before it, as a touch tap is
+    expect(day2).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('2 Oct · ₹960', { selector: 'span' })).toBeTruthy();
+  });
+
+  test('tapping the selected day again opens it', () => {
+    const open = vi.fn();
+    render(<SpendCalendar format={fmt} monthLabel="Oct" firstWeekday={0} today={null} onOpenDay={open}
+      days={[{ date: 1, value: 300 }, { date: 2, value: 960 }]} />);
+    const day1 = screen.getByRole('button', { name: '1 Oct · ₹300' });
+    fireEvent.click(day1);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(day1);
+    expect(open).toHaveBeenCalledWith(1);
   });
 });
 

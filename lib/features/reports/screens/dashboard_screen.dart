@@ -1218,13 +1218,25 @@ class _InsightsCard extends ConsumerWidget {
 /// answer the question people actually bring to a dashboard, which is not "what
 /// did I spend" but "is that more than usual". Six bars answer it without being
 /// read.
-class _CashFlowCard extends ConsumerWidget {
+class _CashFlowCard extends ConsumerStatefulWidget {
   const _CashFlowCard();
 
   static const _months = 6;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CashFlowCard> createState() => _CashFlowCardState();
+}
+
+/// The card steps its own six-month window. It was fixed to "the last six
+/// months from today", so there was no way to look at an earlier stretch.
+class _CashFlowCardState extends ConsumerState<_CashFlowCard> {
+  static const _months = _CashFlowCard._months;
+
+  /// Months back from now; 0 is the window ending this month.
+  int _back = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(transactionListProvider);
     final text = Theme.of(context).textTheme;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
@@ -1235,8 +1247,10 @@ class _CashFlowCard extends ConsumerWidget {
     if (state is! TransactionData) return const SizedBox.shrink();
     final txns = state.transactions;
 
-    final flows = MonthlyCashFlow.lastMonths(txns, months: _months);
-    final withYear = MonthlyCashFlow.spansYears(flows);
+    final now = DateTime.now();
+    final end = DateTime(now.year, now.month - _back);
+    final flows = MonthlyCashFlow.lastMonths(txns, months: _months, now: end);
+    final withYear = MonthlyCashFlow.spansYears(flows) || _back > 0;
     final hasAny = flows.any(
       (f) => f.income > Decimal.zero || f.expense > Decimal.zero,
     );
@@ -1264,14 +1278,31 @@ class _CashFlowCard extends ConsumerWidget {
               _LegendDot(color: context.colors.income, label: 'In'),
               const SizedBox(width: AppSpacing.sm),
               _LegendDot(color: context.colors.expense, label: 'Out'),
+              const SizedBox(width: AppSpacing.xs),
+              IconButton(
+                tooltip: 'Earlier months',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_left, size: 20),
+                onPressed: () => setState(() => _back += 1),
+              ),
+              IconButton(
+                tooltip: 'Later months',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_right, size: 20),
+                onPressed: _back == 0 ? null : () => setState(() => _back -= 1),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             hasAny
-                ? months == 0
+                ? _back > 0
+                      ? '${flows.first.label(withYear: true)} – ${flows.last.label(withYear: true)}: kept ${Money.format(saved)}.'
+                      : months == 0
                       ? 'The last $_months months.'
                       : 'Kept ${Money.format(saved)} over the last $_months months.'
+                : _back > 0
+                ? 'Nothing recorded in these months.'
                 : 'Record a few transactions and your months will appear here.',
             style: text.bodySmall?.copyWith(color: muted),
           ),

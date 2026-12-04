@@ -9,13 +9,13 @@
  *
  * So the visible control is a text box that owns the format, and the native
  * picker is kept alongside it rather than thrown away: on a phone the wheel is
- * genuinely the fastest way to enter a date. The calendar button opens it via
- * `showPicker()`, falling back to a click on the hidden input.
+ * genuinely the fastest way to enter a date. On touch screens the native input
+ * is laid, invisible, over the calendar button, so the user's own tap opens it.
  *
  * Value in and out is always yyyy-MM-dd, matching `<input type="date">`, so
  * callers keep the state shape they already had.
  */
-import { useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { formatDate, fromInputValue, toInputValue } from '@khazana/screens/lib/dateFormat';
 import { parseDateCell } from '@khazana/screens/lib/dateParse';
@@ -103,22 +103,30 @@ export function DateInput({
    * and already looks native. Everything else gets the in-app calendar, whose
    * whole reason for existing is that the desktop OS popup is drawn in the
    * system theme and anchors to the hidden input rather than to this field.
+   *
+   * On touch the native input sits, transparent, on top of the button and the
+   * tap lands on it directly. Opening it from script (`showPicker()`, then a
+   * synthetic `click()`) did nothing on iOS Safari and in-app WebViews: a 1px,
+   * `pointer-events-none` input is not something those browsers will open for
+   * a script, so the button looked dead on exactly the devices that use it.
    */
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const openPicker = () => {
-    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    if (!coarse) { setCalendarOpen((o) => !o); return; }
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mq = matchMedia('(pointer: coarse)');
+    setCoarse(mq.matches);
+    const on = (e: MediaQueryListEvent) => setCoarse(e.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
 
-    const el = nativeRef.current;
-    if (!el) { setCalendarOpen((o) => !o); return; }
-    if (typeof el.showPicker === 'function') {
-      try { el.showPicker(); return; } catch { /* fall through */ }
-    }
-    el.click();
-  };
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const closeCalendar = useCallback(() => setCalendarOpen(false), []);
+  const openPicker = () => setCalendarOpen((o) => !o);
 
   return (
-    <div className={bare ? 'relative inline-flex items-center' : 'relative'}>
+    <div ref={wrapRef} className={bare ? 'relative inline-flex items-center' : 'relative'}>
       <input
         id={inputId}
         type="text"
@@ -143,7 +151,10 @@ export function DateInput({
         type="button"
         onClick={openPicker}
         disabled={disabled}
-        aria-label="Open calendar"
+        // On touch the native input on top takes the tap and the label.
+        aria-label={coarse ? undefined : 'Open calendar'}
+        aria-hidden={coarse ? 'true' : undefined}
+        tabIndex={coarse ? -1 : undefined}
         className={
           bare
             ? 'absolute right-0 top-1/2 -translate-y-1/2 p-0.5 rounded text-muted hover:text-[var(--fg)] transition-colors disabled:opacity-50'
@@ -153,32 +164,42 @@ export function DateInput({
         <CalendarDays size={bare ? 14 : 16} />
       </button>
 
-      {calendarOpen && (
+      {calendarOpen && !coarse && (
         <CalendarPopover
           value={value}
           min={min}
           max={max}
           onPick={onChange}
-          onClose={() => setCalendarOpen(false)}
+          onClose={closeCalendar}
+          anchorRef={wrapRef}
         />
       )}
 
       {/*
-        The real date control, kept for its platform picker only. Visually
-        hidden rather than display:none — a hidden input cannot be focused, and
-        showPicker() on an unfocusable element throws in some browsers.
+        The real date control. On a pointer device it is kept only so the value
+        has a native twin, visually hidden. On touch it covers the calendar
+        button, invisible but tappable, so the platform picker opens from the
+        user's own tap.
       */}
       <input
         ref={nativeRef}
         type="date"
-        tabIndex={-1}
-        aria-hidden="true"
+        tabIndex={coarse ? 0 : -1}
+        aria-hidden={coarse ? undefined : 'true'}
+        aria-label={coarse ? 'Open calendar' : undefined}
+        data-testid="native-date"
         value={value}
         min={min}
         max={max}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="absolute right-3 bottom-0 w-px h-px opacity-0 pointer-events-none"
+        className={
+          coarse
+            ? (bare
+              ? 'absolute right-0 top-1/2 -translate-y-1/2 w-6 h-6 opacity-0 cursor-pointer'
+              : 'absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 opacity-0 cursor-pointer')
+            : 'absolute right-3 bottom-0 w-px h-px opacity-0 pointer-events-none'
+        }
       />
     </div>
   );

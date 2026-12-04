@@ -10,7 +10,7 @@
  * Rendered only on pointer devices. On a phone the platform wheel is genuinely
  * faster and already looks native, so `DateInput` keeps using it there.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fromInputValue, toInputValue } from '@khazana/screens/lib/dateFormat';
 
@@ -23,7 +23,7 @@ const MONTHS = [
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 export function CalendarPopover({
-  value, onPick, onClose, min, max,
+  value, onPick, onClose, min, max, anchorRef,
 }: {
   /** yyyy-MM-dd, or '' */
   value: string;
@@ -31,6 +31,12 @@ export function CalendarPopover({
   onClose: () => void;
   min?: string;
   max?: string;
+  /**
+   * The field the popover belongs to. A press inside it is not "outside": the
+   * calendar button toggles the popover itself, and closing here first made
+   * that button's click reopen it, so the button could never close it.
+   */
+  anchorRef?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const selected = fromInputValue(value);
@@ -45,16 +51,19 @@ export function CalendarPopover({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onClose(); }
     };
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+    // pointerdown, not mousedown: it fires for touch and pen as well as mouse.
+    const onDown = (e: Event) => {
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || anchorRef?.current?.contains(t)) return;
+      onClose();
     };
     document.addEventListener('keydown', onKey, true);
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown);
     return () => {
       document.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
     };
-  }, [onClose]);
+  }, [onClose, anchorRef]);
 
   const minMs = min ? fromInputValue(min) : null;
   const maxMs = max ? fromInputValue(max) : null;
