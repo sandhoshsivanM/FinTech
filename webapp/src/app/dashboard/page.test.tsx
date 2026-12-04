@@ -13,6 +13,11 @@ import { useApp } from '@/lib/store';
 import type { Account, Holding, Liability, Txn } from '@khazana/domain/types';
 import DashboardPage from '@khazana/screens/pages/dashboard';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => '/dashboard',
+}));
+
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={typeof href === 'string' ? href : '#'}>{children}</a>
