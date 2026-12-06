@@ -93,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -162,6 +162,19 @@ class AppDatabase extends _$AppDatabase {
                 variables: [Variable.withString(t.actualTableName)],
               ).getSingleOrNull();
               if (exists == null) await m.createTable(t);
+            }
+          }
+          // v10: need / want / save on categories. Nullable: an existing
+          // category keeps reading its default from the name until changed.
+          if (from < 10) {
+            final cols = await customSelect(
+                    'PRAGMA table_info("${categories.actualTableName}")')
+                .get();
+            // As in v8: a trimmed-down legacy file may lack the table.
+            if (cols.isEmpty) {
+              await m.createTable(categories);
+            } else {
+              await _addColumnIfMissing(m, categories, categories.kind);
             }
           }
         },

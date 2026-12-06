@@ -27,6 +27,7 @@ import 'package:khazana_domain/entities/transaction.dart';
 import 'package:khazana_domain/services/financial_health.dart';
 import 'package:khazana_domain/services/narrative_engine.dart';
 import 'package:khazana_domain/services/net_worth_calculator.dart';
+import 'package:khazana_domain/services/savings_guard.dart';
 import 'package:khazana_domain/services/monthly_cash_flow.dart';
 import '../../../presentation/charts/area_chart.dart';
 import '../../../presentation/charts/bar_chart.dart';
@@ -153,6 +154,7 @@ class _DashboardBodyState extends ConsumerState<_DashboardBody> {
           _CashFlowCard(),
           _TopSpendCard(),
           _BudgetPulseCard(),
+          _SavingsGuardCard(),
           _AllocationMiniCard(),
           _GoalsCard(),
           _UpcomingBillsSection(),
@@ -1544,6 +1546,81 @@ class _BudgetPulseCard extends ConsumerWidget {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// "Are you spending your savings?" — this month's spending against this
+/// month's income, counting recurring income still due. Mirrors the web
+/// SavingsGuardCard.
+class _SavingsGuardCard extends ConsumerWidget {
+  const _SavingsGuardCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = ref.watch(savingsDrawdownProvider);
+    final wants = ref.watch(wantsSpendProvider);
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+
+    final (IconData icon, Color tint, String headline, String detail) =
+        switch (g.status) {
+      DrawdownStatus.ok => (
+          Icons.verified_user_outlined,
+          colors.income,
+          'On track',
+          'This month\'s spending fits inside this month\'s income.',
+        ),
+      DrawdownStatus.atRisk => (
+          Icons.shield_outlined,
+          colors.warn,
+          Money.format(g.projected),
+          'At this pace, that much will come out of savings by month end.',
+        ),
+      DrawdownStatus.drawing => (
+          Icons.warning_amber_rounded,
+          colors.expense,
+          Money.format(g.drawnSoFar),
+          'Already spent beyond this month\'s income.',
+        ),
+    };
+
+    return _DashCard(
+      title: 'Savings this month',
+      help: 'dashboard.savingsGuard',
+      onTap: () => context.go(Routes.budget),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: tint, size: 22),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  headline,
+                  key: ValueKey('savings-guard-${g.status.key}'),
+                  style: text.titleLarge,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            detail,
+            style: text.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(child: Text('Spent on wants', style: text.bodySmall)),
+              Text(Money.format(wants), style: text.bodyMedium),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
