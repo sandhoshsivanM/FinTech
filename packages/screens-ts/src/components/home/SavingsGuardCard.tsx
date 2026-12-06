@@ -9,6 +9,7 @@ import { D, ZERO } from '@khazana/domain/money';
 import { currentMonth } from '@khazana/domain/period';
 import { savingsDrawdown } from '@khazana/domain/savingsGuard';
 import { categoryKind } from '@khazana/domain/categoryKind';
+import { receivables } from '@khazana/domain/accountLedger';
 import { GlassCard } from '@khazana/ui/ui';
 import { CardTitle } from '@khazana/ui/Hint';
 
@@ -22,6 +23,8 @@ export function SavingsGuardCard() {
   const recurring = useApp((s) => s.recurring);
   const goals = useApp((s) => s.goals);
   const categories = useApp((s) => s.categories);
+  const accounts = useApp((s) => s.accounts);
+  const postings = useApp((s) => s.postings);
   const ghost = useApp((s) => s.ghost);
   const fmt = useFmt();
   const now = useNow(60_000);
@@ -37,11 +40,13 @@ export function SavingsGuardCard() {
         wants = wants.plus(D(t.amount));
       }
     }
-    return { guard, wants };
-  }, [txns, recurring, goals, categories, now]);
+    const owed = receivables(accounts, postings);
+    return { guard, wants, owed };
+  }, [txns, recurring, goals, categories, accounts, postings, now]);
 
   if (!data) return null;
-  const { guard, wants } = data;
+  const { guard, wants, owed } = data;
+  const owedTotal = owed.reduce((s, r) => s.plus(r.balance), ZERO);
   const money = (v: Parameters<typeof fmt.money>[0]) => (ghost ? '••••' : fmt.money(v));
 
   const tone = guard.status === 'ok' ? 'var(--success)' : guard.status === 'at_risk' ? 'var(--warning)' : 'var(--danger)';
@@ -78,6 +83,14 @@ export function SavingsGuardCard() {
         <span className="text-ink-soft">Spent on wants</span>
         <span className="tnum font-medium">{money(wants)}</span>
       </p>
+      {owed.length > 0 && (
+        <Link href="/accounts" className="mt-2 flex items-baseline justify-between fs-12.5 text-ink-soft hover:text-ink">
+          <span className="truncate">
+            To get back · {owed.slice(0, 2).map((r) => r.account.name).join(', ')}{owed.length > 2 ? ` +${owed.length - 2}` : ''}
+          </span>
+          <span className="tnum font-medium">{money(owedTotal)}</span>
+        </Link>
+      )}
     </GlassCard>
   );
 }

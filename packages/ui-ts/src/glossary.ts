@@ -334,6 +334,10 @@ export const SECTION_HELP = {
     title: "Transactions not on a real account",
     body: "Entries recorded before you added accounts all sit on the built-in Cash account. Pick the account they really came from, usually your salary account, to move them all at once and rewrite their ledger entries. Entries you already tagged are left alone.",
   },
+  "accounts.receivable": {
+    title: "People who owe you",
+    body: "Money you lent, one line per person. Lending moves money from your account to them and getting it back moves it home, so it never counts as spending. It is not in your cash total, but it is still yours, so it stays in net worth.",
+  },
   "accounts.form": {
     title: "Add an account",
     body: "Name the account, choose Bank or Cash, and enter what it holds today. Transactions then move the balance from that starting point. Changing the balance later shifts the current balance by the same amount.",
