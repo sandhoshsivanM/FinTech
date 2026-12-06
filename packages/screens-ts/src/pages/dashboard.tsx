@@ -55,6 +55,7 @@ import { BudgetRingCard } from '@khazana/screens/components/home/BudgetRingCard'
 import { LatestTransactions } from '@khazana/screens/components/home/LatestTransactions';
 import { InsightCard } from '@khazana/screens/components/home/InsightCard';
 import { MonthTiles } from '@khazana/screens/components/home/MonthTiles';
+import { SavingsGuardCard } from '@khazana/screens/components/home/SavingsGuardCard';
 import { useDashboardLayout } from '@khazana/screens/lib/useDashboardLayout';
 import { setWidgetHidden, widgetTitle } from '@khazana/domain/dashboardLayout';
 
@@ -292,6 +293,7 @@ export default function DashboardPage() {
     insight: <InsightCard month={month} />,
     week: <WeekFlowCard />,
     budgetMonth: <BudgetRingCard month={month} />,
+    savingsGuard: <SavingsGuardCard />,
     latest: <LatestTransactions />,
     monthTiles: <MonthTiles month={month} />,
     // The board waits for the clock: "this week" and "today" mean nothing at 0.
