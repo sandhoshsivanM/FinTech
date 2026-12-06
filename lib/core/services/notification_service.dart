@@ -66,6 +66,12 @@ class NotificationService {
       description: 'Price and portfolio-weight rules, checked while the app is open',
       importance: Importance.defaultImportance,
     ),
+    NotifyCategory.savings: (
+      id: 'savings_guard',
+      name: 'Using your savings',
+      description: 'When this month\'s spending runs past its income',
+      importance: Importance.high,
+    ),
     NotifyCategory.digest: (
       id: 'digest',
       name: 'Daily Digest',

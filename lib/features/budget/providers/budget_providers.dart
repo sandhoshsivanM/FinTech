@@ -8,10 +8,58 @@ import 'package:khazana_domain/entities/budget.dart';
 import 'package:khazana_domain/entities/transaction.dart';
 import 'package:khazana_domain/services/budget_calculator.dart';
 import 'package:khazana_domain/services/notification_scheduler.dart';
+import 'package:khazana_domain/services/savings_guard.dart';
 import '../../transactions/providers/category_providers.dart';
+import '../../transactions/providers/recurring_providers.dart';
 import '../../transactions/providers/transaction_providers.dart';
 
 const _uuid = Uuid();
+
+/// This month: is spending running past income? See `SavingsGuard.drawdown`.
+///
+/// No emergency-fund flag here yet: Flutter goals do not link an account, so
+/// there is no account to watch. The web client has one.
+final savingsDrawdownProvider = Provider<SavingsDrawdown>((ref) {
+  final state = ref.watch(transactionListProvider);
+  final txns = state is TransactionData ? state.transactions : const <Txn>[];
+  final rules = ref.watch(recurringListProvider).valueOrNull ?? const [];
+  return SavingsGuard.drawdown(txns, rules);
+});
+
+/// This month's spending on categories labelled (or defaulting to) want.
+final wantsSpendProvider = Provider<Decimal>((ref) {
+  final state = ref.watch(transactionListProvider);
+  final txns = state is TransactionData ? state.transactions : const <Txn>[];
+  final cats = ref.watch(categoryListProvider).valueOrNull ?? const [];
+  final wants = {
+    for (final c in cats)
+      if (categoryKind(c.name, stored: c.kind) == CategoryKind.want) c.id,
+  };
+  final now = DateTime.now();
+  final start = DateTime(now.year, now.month);
+  var sum = Decimal.zero;
+  for (final t in txns) {
+    if (t.type != TxnType.expense || t.date.isBefore(start) || t.date.isAfter(now)) continue;
+    if (wants.contains(t.categoryId)) sum += t.amount;
+  }
+  return sum;
+});
+
+/// The savings warning for the notification planner, or null when on track.
+SavingsFact? savingsFactFor(SavingsDrawdown g, String period) {
+  if (g.status == DrawdownStatus.ok) return null;
+  final shown = g.status == DrawdownStatus.atRisk
+      ? g.projected
+      : g.fromEmergencyFund > Decimal.zero
+          ? g.fromEmergencyFund
+          : g.drawnSoFar;
+  return SavingsFact(
+    status: g.status.key,
+    fromEmergencyFund: g.fromEmergencyFund > Decimal.zero,
+    period: period,
+    amountText: shown.round().toBigInt().toString(),
+  );
+}
 
 final budgetCalculatorProvider =
     Provider<BudgetCalculator>((ref) => const BudgetCalculator());
@@ -95,7 +143,10 @@ class BudgetActions {
   /// knows first. A server could not tell them without being sent the ledger.
   Future<void> checkAndNotify() async {
     final prefs = _ref.read(notifyPrefsProvider);
-    if (!prefs.allows(NotifyCategory.budget)) return;
+    if (!prefs.allows(NotifyCategory.budget) &&
+        !prefs.allows(NotifyCategory.savings)) {
+      return;
+    }
 
     final calc = _ref.read(budgetCalculatorProvider);
     final categories = _ref.read(categoryListProvider).valueOrNull ?? const [];
@@ -120,6 +171,7 @@ class BudgetActions {
             period: period,
           ),
       ],
+      savings: savingsFactFor(_ref.read(savingsDrawdownProvider), period),
     ));
 
     final service = _ref.read(notificationServiceProvider);
