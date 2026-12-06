@@ -7,6 +7,10 @@ import '../../../core/help/info_hint.dart';
 import '../../../core/theme/app_tokens.dart';
 import 'package:khazana_domain/entities/budget.dart';
 import 'package:khazana_domain/entities/category.dart';
+import 'package:khazana_domain/entities/transaction.dart';
+import 'package:khazana_domain/services/savings_guard.dart';
+import '../../../core/di/data_providers.dart';
+import '../../transactions/providers/transaction_providers.dart';
 import '../../../presentation/data_gate.dart';
 import '../../transactions/providers/category_providers.dart';
 import '../providers/budget_providers.dart';
@@ -64,6 +68,26 @@ class _BudgetBody extends ConsumerWidget {
                       ),
                   ],
                 ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              key: const ValueKey('budget-wants'),
+              onPressed: categories.isEmpty
+                  ? null
+                  : () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (_) => const CategoryKindSheet(),
+                      ),
+              icon: const Icon(Icons.tune),
+              label: const Text('What counts as a want'),
+            ),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -290,6 +314,92 @@ class _EmptyBudgets extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           const Text('Add one or use the 50/30/20 quick start.'),
         ],
+      ),
+    );
+  }
+}
+
+/// Need / want / save per category. Mirrors "What counts as a want" on the
+/// web Budget page; a choice is stored on the category and sticks.
+class CategoryKindSheet extends ConsumerWidget {
+  const CategoryKindSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categories = ref.watch(categoryListProvider).valueOrNull ?? const [];
+    final budgets = ref.watch(budgetListProvider).valueOrNull ?? const [];
+    final state = ref.watch(transactionListProvider);
+    final txns = state is TransactionData ? state.transactions : const <Txn>[];
+
+    // A category only ever used for income (Salary) is not spending.
+    final spentIn = {for (final t in txns) if (t.type == TxnType.expense) t.categoryId};
+    final earnedIn = {for (final t in txns) if (t.type == TxnType.income) t.categoryId};
+    final shown = [
+      for (final c in categories)
+        if (!(earnedIn.contains(c.id) && !spentIn.contains(c.id))) c,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    final limited = {for (final b in budgets) b.categoryId};
+    final text = Theme.of(context).textTheme;
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+          children: [
+            InfoHint.titled(
+              Text('What counts as a want', style: text.titleMedium),
+              'budget.wants',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (final c in shown)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.name, style: text.bodyLarge),
+                          if (categoryKind(c.name, stored: c.kind) ==
+                                  CategoryKind.want &&
+                              !limited.contains(c.id))
+                            Text('No limit yet',
+                                style: text.labelSmall?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    SegmentedButton<CategoryKind>(
+                      key: ValueKey('kind-${c.id}'),
+                      showSelectedIcon: false,
+                      emptySelectionAllowed: true,
+                      style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact),
+                      segments: const [
+                        ButtonSegment(value: CategoryKind.need, label: Text('Need')),
+                        ButtonSegment(value: CategoryKind.want, label: Text('Want')),
+                        ButtonSegment(value: CategoryKind.save, label: Text('Save')),
+                      ],
+                      selected: {?categoryKind(c.name, stored: c.kind)},
+                      onSelectionChanged: (s) {
+                        if (s.isEmpty) return;
+                        ref
+                            .read(categoryRepositoryProvider)
+                            .save(c.copyWith(kind: s.first.key));
+                      },
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

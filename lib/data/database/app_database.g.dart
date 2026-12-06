@@ -31,8 +31,14 @@ class $CategoriesTable extends Categories
   late final GeneratedColumn<int> iconCodepoint = GeneratedColumn<int>(
       'icon_codepoint', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
   @override
-  List<GeneratedColumn> get $columns => [id, vaultId, name, iconCodepoint];
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, vaultId, name, iconCodepoint, kind];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -66,6 +72,10 @@ class $CategoriesTable extends Categories
           iconCodepoint.isAcceptableOrUnknown(
               data['icon_codepoint']!, _iconCodepointMeta));
     }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
     return context;
   }
 
@@ -83,6 +93,8 @@ class $CategoriesTable extends Categories
           .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
       iconCodepoint: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}icon_codepoint']),
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind']),
     );
   }
 
@@ -97,11 +109,16 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
   final String vaultId;
   final String name;
   final int? iconCodepoint;
+
+  /// 'need' | 'want' | 'save', or null for "use the default for the name".
+  /// Free text rather than an int enum so it matches the web vault's field.
+  final String? kind;
   const CategoryRow(
       {required this.id,
       required this.vaultId,
       required this.name,
-      this.iconCodepoint});
+      this.iconCodepoint,
+      this.kind});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -110,6 +127,9 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
     map['name'] = Variable<String>(name);
     if (!nullToAbsent || iconCodepoint != null) {
       map['icon_codepoint'] = Variable<int>(iconCodepoint);
+    }
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
     }
     return map;
   }
@@ -122,6 +142,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       iconCodepoint: iconCodepoint == null && nullToAbsent
           ? const Value.absent()
           : Value(iconCodepoint),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
     );
   }
 
@@ -133,6 +154,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       vaultId: serializer.fromJson<String>(json['vaultId']),
       name: serializer.fromJson<String>(json['name']),
       iconCodepoint: serializer.fromJson<int?>(json['iconCodepoint']),
+      kind: serializer.fromJson<String?>(json['kind']),
     );
   }
   @override
@@ -143,6 +165,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       'vaultId': serializer.toJson<String>(vaultId),
       'name': serializer.toJson<String>(name),
       'iconCodepoint': serializer.toJson<int?>(iconCodepoint),
+      'kind': serializer.toJson<String?>(kind),
     };
   }
 
@@ -150,13 +173,15 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           {String? id,
           String? vaultId,
           String? name,
-          Value<int?> iconCodepoint = const Value.absent()}) =>
+          Value<int?> iconCodepoint = const Value.absent(),
+          Value<String?> kind = const Value.absent()}) =>
       CategoryRow(
         id: id ?? this.id,
         vaultId: vaultId ?? this.vaultId,
         name: name ?? this.name,
         iconCodepoint:
             iconCodepoint.present ? iconCodepoint.value : this.iconCodepoint,
+        kind: kind.present ? kind.value : this.kind,
       );
   CategoryRow copyWithCompanion(CategoriesCompanion data) {
     return CategoryRow(
@@ -166,6 +191,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       iconCodepoint: data.iconCodepoint.present
           ? data.iconCodepoint.value
           : this.iconCodepoint,
+      kind: data.kind.present ? data.kind.value : this.kind,
     );
   }
 
@@ -175,13 +201,14 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           ..write('id: $id, ')
           ..write('vaultId: $vaultId, ')
           ..write('name: $name, ')
-          ..write('iconCodepoint: $iconCodepoint')
+          ..write('iconCodepoint: $iconCodepoint, ')
+          ..write('kind: $kind')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, vaultId, name, iconCodepoint);
+  int get hashCode => Object.hash(id, vaultId, name, iconCodepoint, kind);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -189,7 +216,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           other.id == this.id &&
           other.vaultId == this.vaultId &&
           other.name == this.name &&
-          other.iconCodepoint == this.iconCodepoint);
+          other.iconCodepoint == this.iconCodepoint &&
+          other.kind == this.kind);
 }
 
 class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
@@ -197,12 +225,14 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
   final Value<String> vaultId;
   final Value<String> name;
   final Value<int?> iconCodepoint;
+  final Value<String?> kind;
   final Value<int> rowid;
   const CategoriesCompanion({
     this.id = const Value.absent(),
     this.vaultId = const Value.absent(),
     this.name = const Value.absent(),
     this.iconCodepoint = const Value.absent(),
+    this.kind = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CategoriesCompanion.insert({
@@ -210,6 +240,7 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     required String vaultId,
     required String name,
     this.iconCodepoint = const Value.absent(),
+    this.kind = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         vaultId = Value(vaultId),
@@ -219,6 +250,7 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     Expression<String>? vaultId,
     Expression<String>? name,
     Expression<int>? iconCodepoint,
+    Expression<String>? kind,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -226,6 +258,7 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
       if (vaultId != null) 'vault_id': vaultId,
       if (name != null) 'name': name,
       if (iconCodepoint != null) 'icon_codepoint': iconCodepoint,
+      if (kind != null) 'kind': kind,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -235,12 +268,14 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
       Value<String>? vaultId,
       Value<String>? name,
       Value<int?>? iconCodepoint,
+      Value<String?>? kind,
       Value<int>? rowid}) {
     return CategoriesCompanion(
       id: id ?? this.id,
       vaultId: vaultId ?? this.vaultId,
       name: name ?? this.name,
       iconCodepoint: iconCodepoint ?? this.iconCodepoint,
+      kind: kind ?? this.kind,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -260,6 +295,9 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
     if (iconCodepoint.present) {
       map['icon_codepoint'] = Variable<int>(iconCodepoint.value);
     }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -273,6 +311,7 @@ class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
           ..write('vaultId: $vaultId, ')
           ..write('name: $name, ')
           ..write('iconCodepoint: $iconCodepoint, ')
+          ..write('kind: $kind, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -13068,6 +13107,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required String vaultId,
   required String name,
   Value<int?> iconCodepoint,
+  Value<String?> kind,
   Value<int> rowid,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
@@ -13075,6 +13115,7 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<String> vaultId,
   Value<String> name,
   Value<int?> iconCodepoint,
+  Value<String?> kind,
   Value<int> rowid,
 });
 
@@ -13165,6 +13206,9 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<int> get iconCodepoint => $composableBuilder(
       column: $table.iconCodepoint, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
 
   Expression<bool> transactionsRefs(
       Expression<bool> Function($$TransactionsTableFilterComposer f) f) {
@@ -13272,6 +13316,9 @@ class $$CategoriesTableOrderingComposer
   ColumnOrderings<int> get iconCodepoint => $composableBuilder(
       column: $table.iconCodepoint,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
 }
 
 class $$CategoriesTableAnnotationComposer
@@ -13294,6 +13341,9 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<int> get iconCodepoint => $composableBuilder(
       column: $table.iconCodepoint, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
 
   Expression<T> transactionsRefs<T extends Object>(
       Expression<T> Function($$TransactionsTableAnnotationComposer a) f) {
@@ -13411,6 +13461,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             Value<String> vaultId = const Value.absent(),
             Value<String> name = const Value.absent(),
             Value<int?> iconCodepoint = const Value.absent(),
+            Value<String?> kind = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               CategoriesCompanion(
@@ -13418,6 +13469,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             vaultId: vaultId,
             name: name,
             iconCodepoint: iconCodepoint,
+            kind: kind,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -13425,6 +13477,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             required String vaultId,
             required String name,
             Value<int?> iconCodepoint = const Value.absent(),
+            Value<String?> kind = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               CategoriesCompanion.insert(
@@ -13432,6 +13485,7 @@ class $$CategoriesTableTableManager extends RootTableManager<
             vaultId: vaultId,
             name: name,
             iconCodepoint: iconCodepoint,
+            kind: kind,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

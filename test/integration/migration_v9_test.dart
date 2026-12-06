@@ -54,7 +54,8 @@ void main() {
 
     final after = sql.sqlite3.open(file.path);
     expect(tables(after), containsAll(v9Tables));
-    expect(after.select('PRAGMA user_version').single.values.single, 9);
+    expect(after.select('PRAGMA user_version').single.values.single,
+        greaterThanOrEqualTo(9));
     after.dispose();
   });
 }
