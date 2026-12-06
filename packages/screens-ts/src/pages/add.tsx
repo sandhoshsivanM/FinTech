@@ -62,6 +62,14 @@ export default function AddTransactionPage() {
   const confirm = useConfirm();
 
   const money = useMemo(() => moneyAccounts(accounts), [accounts]);
+  // People you lend to (receivable accounts). Transfers can go to or come from
+  // them: lending and being paid back are moves of your own money, not spending.
+  const people = useMemo(
+    () => accounts.filter((a) => !a.archived && a.type === 'asset' && a.subtype === 'receivable'),
+    [accounts],
+  );
+  /** An expense being re-recorded as money lent; deleted once the transfer saves. */
+  const [convertId, setConvertId] = useState<string | null>(null);
 
   // Form state
   const [mode, setMode] = useState<Mode>('expense');
@@ -105,6 +113,11 @@ export default function AddTransactionPage() {
       // `?mode=transfer` etc. — the home screen's quick actions deep-link here.
       const m = params.get('mode');
       if (m && MODE_OPTIONS.some((o) => o.value === m)) setMode(m as Mode);
+      // "Lend" and "Got back" on Accounts preset the person's side.
+      const to = params.get('to');
+      const from = params.get('from');
+      if (to) setToAccountId(to);
+      if (from) setAccountId(from);
       return;
     }
     const state = appApi.getState();
@@ -286,6 +299,8 @@ export default function AddTransactionPage() {
           createdAt,
           ...(editId ? { updatedAt: Date.now() } : {}),
         });
+        // Converting an expense into money lent: the transfer replaces it.
+        if (convertId) await del(STORE.txn, convertId);
       } else {
         await put(STORE.txn, {
           id: editId ?? uid(),
@@ -305,7 +320,7 @@ export default function AddTransactionPage() {
       }
       // Safe now: the record that references the surviving receipt is written.
       await retireStaleAttachments();
-      router.push(editId ? '/transactions' : '/dashboard');
+      router.push(editId || convertId ? '/transactions' : '/dashboard');
     } finally {
       setSaving(false);
     }
@@ -384,15 +399,25 @@ export default function AddTransactionPage() {
               <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 <option value="">Choose an account…</option>
                 {money.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {people.length > 0 && (
+                  <optgroup label="People who owe you">
+                    {people.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </optgroup>
+                )}
               </Select>
             </Field>
             <Field label="To account" hint={sameAccount ? 'Pick a different account' : undefined}>
               <Select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
                 <option value="">Choose an account…</option>
                 {money.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {people.length > 0 && (
+                  <optgroup label="People who owe you">
+                    {people.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </optgroup>
+                )}
               </Select>
             </Field>
-            {money.length < 2 && (
+            {money.length + people.length < 2 && (
               <p className="sm:col-span-2 fs-12.5 text-muted leading-relaxed">
                 A transfer needs two accounts. <Link href="/accounts" className="text-accent font-semibold">Add another</Link> first.
               </p>
@@ -495,6 +520,27 @@ export default function AddTransactionPage() {
             </p>
           )}
         </Field>
+        )}
+
+        {/* An expense that was really a loan to someone: re-record it as a
+            transfer to that person, so it stops counting as spending. */}
+        {editId && mode === 'expense' && (
+          <button
+            type="button"
+            onClick={() => {
+              // A transfer carries no receipt; retire it with the expense.
+              if (attachmentRef) { setStaleRefs((r) => [...r, attachmentRef]); setAttachmentRef(null); }
+              setConvertId(editId); setEditId(null); setMode('transfer'); setToAccountId('');
+            }}
+            className="focus-ring self-start fs-12.5 font-semibold text-accent hover:underline"
+          >
+            This was money I lent
+          </button>
+        )}
+        {convertId && (
+          <p role="status" className="fs-12.5 text-muted leading-relaxed">
+            Recording this as money lent. Pick who it went to{people.length === 0 && <> (<Link href="/accounts" className="text-accent font-semibold">add the person</Link> first)</>}; the expense is removed when you save.
+          </p>
         )}
 
         {/* Actions */}
