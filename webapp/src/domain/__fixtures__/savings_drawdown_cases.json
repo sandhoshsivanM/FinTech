@@ -1,0 +1,696 @@
+{
+  "_comment": [
+    "Shared fixture for the savings guard (savingsDrawdown / SavingsGuard.drawdown),",
+    "loaded byte-identically by webapp/src/domain/savingsGuard.test.ts and",
+    "test/unit/savings_guard_test.dart (test/fixtures/ holds the same file).",
+    "",
+    "Dates are LOCAL calendar days of the month in `now` (monthOffset -1 = the",
+    "month before), so the IST desk and the UTC CI runner read the same days.",
+    "Every case has an emergency-fund goal whose account id is 'ef'; a txn with",
+    "\"account\": \"ef\" was paid from it. Recurring rules are monthly; `day` is",
+    "their next run. Amounts are rupees; expected Decimals are compared as strings."
+  ],
+  "now": {
+    "year": 2026,
+    "month": 11,
+    "day": 20,
+    "hour": 10
+  },
+  "cases": [
+    {
+      "name": "on track — salary in, steady small spending",
+      "input": {
+        "txns": [
+          {
+            "amount": 35000,
+            "type": "income",
+            "day": 3
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 6
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 7
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 8
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 9
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 11
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 12
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 13
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 14
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 15
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 16
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 17
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 18
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 19
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "drawnSoFar": "0",
+        "projected": "0",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "at risk — rent is a one-off, but the daily pace runs past income",
+      "input": {
+        "txns": [
+          {
+            "amount": 35000,
+            "type": "income",
+            "day": 1
+          },
+          {
+            "amount": 12000,
+            "type": "expense",
+            "day": 2
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 3
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 4
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 6
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 7
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 8
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 9
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 11
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 12
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 13
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 14
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 15
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 16
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 17
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 18
+          },
+          {
+            "amount": 1200,
+            "type": "expense",
+            "day": 19
+          }
+        ]
+      },
+      "expect": {
+        "status": "at_risk",
+        "drawnSoFar": "0",
+        "projected": "8620",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "November — a big purchase paid from the emergency fund",
+      "input": {
+        "txns": [
+          {
+            "amount": 35000,
+            "type": "income",
+            "day": 3
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 6
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 7
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 8
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 9
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 11
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 12
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 13
+          },
+          {
+            "amount": 300,
+            "type": "expense",
+            "day": 14
+          },
+          {
+            "amount": 18000,
+            "type": "expense",
+            "day": 15,
+            "account": "ef"
+          },
+          {
+            "amount": 9936,
+            "type": "investment",
+            "day": 18
+          }
+        ]
+      },
+      "expect": {
+        "status": "drawing",
+        "drawnSoFar": "0",
+        "projected": "0",
+        "fromEmergencyFund": "18000"
+      }
+    },
+    {
+      "name": "drawing — spent more than the month's income already",
+      "input": {
+        "txns": [
+          {
+            "amount": 20000,
+            "type": "income",
+            "day": 2
+          },
+          {
+            "amount": 7000,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 7000,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 7000,
+            "type": "expense",
+            "day": 15
+          }
+        ]
+      },
+      "expect": {
+        "status": "drawing",
+        "drawnSoFar": "1000",
+        "projected": "1000",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "before payday — recurring salary still due is counted",
+      "input": {
+        "txns": [
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 1
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 2
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 3
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 4
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 6
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 7
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 8
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 9
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 11
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 12
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 13
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 14
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 15
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 16
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 17
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 18
+          },
+          {
+            "amount": 500,
+            "type": "expense",
+            "day": 19
+          }
+        ],
+        "recurring": [
+          {
+            "amount": 35000,
+            "type": "income",
+            "day": 25
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "drawnSoFar": "0",
+        "projected": "0",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "no income yet and no rule — last month's income stands in",
+      "input": {
+        "txns": [
+          {
+            "amount": 30000,
+            "type": "income",
+            "day": 3,
+            "monthOffset": -1
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 1
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 2
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 3
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 4
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 6
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 7
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 8
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 9
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 11
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 12
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 13
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 14
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 15
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 16
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 17
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 18
+          },
+          {
+            "amount": 400,
+            "type": "expense",
+            "day": 19
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "drawnSoFar": "0",
+        "projected": "0",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "nothing coming in at all — every rupee out is savings",
+      "input": {
+        "txns": [
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 5
+          }
+        ]
+      },
+      "expect": {
+        "status": "drawing",
+        "drawnSoFar": "1000",
+        "projected": "1550",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "at risk — a recurring bill still to come tips it over",
+      "input": {
+        "txns": [
+          {
+            "amount": 35000,
+            "type": "income",
+            "day": 1
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 2
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 3
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 4
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 5
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 6
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 7
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 8
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 9
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 10
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 11
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 12
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 13
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 14
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 15
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 16
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 17
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 18
+          },
+          {
+            "amount": 1000,
+            "type": "expense",
+            "day": 19
+          }
+        ],
+        "recurring": [
+          {
+            "amount": 10000,
+            "type": "expense",
+            "day": 28
+          }
+        ]
+      },
+      "expect": {
+        "status": "at_risk",
+        "drawnSoFar": "0",
+        "projected": "2900",
+        "fromEmergencyFund": "0"
+      }
+    }
+  ]
+}

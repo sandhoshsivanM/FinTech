@@ -52,9 +52,18 @@
  * lands on. Keep the wire names stable — they are persisted in dedupe keys and
  * in the delivery log.
  */
-export type NotifyCategory = 'budget' | 'bills' | 'renewals' | 'goals' | 'market' | 'digest';
+export type NotifyCategory = 'budget' | 'bills' | 'renewals' | 'goals' | 'market' | 'digest' | 'savings';
 
 export const NOTIFY_CATEGORIES: NotifyCategory[] =
+  ['budget', 'bills', 'renewals', 'goals', 'market', 'digest', 'savings'];
+
+/**
+ * The categories that existed before saved preferences started recording which
+ * ones the user had been shown. A saved preference without `knownCategories`
+ * was written when only these existed, so any category not in this list is new
+ * to that user and starts switched on rather than silently off.
+ */
+export const LEGACY_NOTIFY_CATEGORIES: readonly NotifyCategory[] =
   ['budget', 'bills', 'renewals', 'goals', 'market', 'digest'];
 
 /**
@@ -92,6 +101,20 @@ export interface BudgetFact {
   spentPct: number;
   /** `YYYY-MM`. Part of the dedupe key, so August's silence does not cover September. */
   period: string;
+  amountText?: string | null;
+}
+
+/**
+ * The savings guard, already evaluated by the caller (`savingsDrawdown`).
+ * Only `at_risk` and `drawing` notify; `ok` is passed as null.
+ */
+export interface SavingsFact {
+  status: 'at_risk' | 'drawing';
+  /** True when part of this month's spending came out of an emergency-fund account. */
+  fromEmergencyFund: boolean;
+  /** `YYYY-MM`. Part of the dedupe key: one warning per stage per month. */
+  period: string;
+  /** Pre-formatted: the projected shortfall (at_risk), drawn amount or emergency-fund amount (drawing). */
   amountText?: string | null;
 }
 
@@ -179,6 +202,8 @@ export interface NotificationPlanInput {
   prefs?: NotifyPrefs;
   dueEvents?: DueEvent[];
   budgets?: BudgetFact[];
+  /** This month's savings guard result, or null when on track. */
+  savings?: SavingsFact | null;
   /**
    * Already-triggered market rules, rendered by `evaluateAlerts`. Fire-now only:
    * a price crossing cannot be known in advance.
@@ -413,6 +438,32 @@ export function planNotifications(input: NotificationPlanInput): NotificationPla
           b.amountText, prefs,
         ),
         deepLink: input.routes.budget,
+      });
+    }
+  }
+
+  // --- Savings guard: once per stage per month, not on a daily cooldown. -----
+  // A budget alert repeating daily is a nudge; "you are using your savings"
+  // repeating daily is noise the user learns to swipe away. The delivery log
+  // keeps keys for 30 days, which covers the month in the key.
+  const sv = input.savings;
+  if (sv && allows(prefs, 'savings')) {
+    const key = `savings:${sv.period}:${sv.status}${sv.fromEmergencyFund ? ':ef' : ''}`;
+    if (!(key in deliveries)) {
+      immediate.push({
+        dedupeKey: key,
+        fireAt: now,
+        category: 'savings',
+        title: sv.status === 'drawing' ? "You're using your savings" : 'Heading into your savings',
+        body: body(
+          sv.status === 'at_risk'
+            ? "At this month's pace, spending will pass your income before the month ends."
+            : sv.fromEmergencyFund
+              ? 'Part of this month\'s spending came out of your Emergency Fund.'
+              : "You've spent more than this month's income.",
+          sv.amountText, prefs,
+        ),
+        deepLink: input.routes.dashboard,
       });
     }
   }

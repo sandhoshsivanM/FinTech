@@ -17,7 +17,7 @@ const base: AppPatch = {
   ghost: false, currencyCode: 'INR',
 };
 
-const cat: Category = { id: 'c-net', vaultId: 'v', name: 'Internet', kind: 'expense', icon: 'wifi' } as Category;
+const cat: Category = { id: 'c-net', vaultId: 'v', name: 'Internet', icon: 'wifi' };
 // A time of day on purpose: rules made before dates were parsed as local
 // midnight carry one, and an edit that leaves the date alone must keep it.
 const nextRun = new Date(2026, 10, 5, 5, 30).getTime();

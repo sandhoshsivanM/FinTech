@@ -28,7 +28,7 @@
 
   "basePrefs": {
     "enabled": true,
-    "categories": ["budget", "bills", "renewals", "goals", "market", "digest"],
+    "categories": ["budget", "bills", "renewals", "goals", "market", "digest", "savings"],
     "quietStartMin": 1320,
     "quietEndMin": 480,
     "reminderHour": 9,
@@ -704,6 +704,101 @@
         "toReview": 2,
         "spentText": "₹1,250",
         "receivedText": "₹45,000"
+      },
+      "expect": {
+        "immediate": [],
+        "scheduled": [],
+        "missed": [],
+        "truncated": 0
+      }
+    },
+    {
+      "name": "savings at risk warns once, without the amount while amounts are hidden",
+      "now": "2026-11-20T10:00:00+05:30",
+      "tzOffsetMinutes": 330,
+      "savings": {
+        "status": "at_risk",
+        "fromEmergencyFund": false,
+        "period": "2026-11",
+        "amountText": "8,620"
+      },
+      "expect": {
+        "immediate": [
+          {
+            "dedupeKey": "savings:2026-11:at_risk",
+            "fireAt": "2026-11-20T10:00:00+05:30",
+            "category": "savings",
+            "title": "Heading into your savings",
+            "body": "At this month's pace, spending will pass your income before the month ends.",
+            "deepLink": "/dashboard"
+          }
+        ],
+        "scheduled": [],
+        "missed": [],
+        "truncated": 0
+      }
+    },
+    {
+      "name": "spending from the emergency fund says so, with the amount when allowed",
+      "now": "2026-11-20T10:00:00+05:30",
+      "tzOffsetMinutes": 330,
+      "prefs": {
+        "hideAmounts": false
+      },
+      "savings": {
+        "status": "drawing",
+        "fromEmergencyFund": true,
+        "period": "2026-11",
+        "amountText": "18,000"
+      },
+      "expect": {
+        "immediate": [
+          {
+            "dedupeKey": "savings:2026-11:drawing:ef",
+            "fireAt": "2026-11-20T10:00:00+05:30",
+            "category": "savings",
+            "title": "You're using your savings",
+            "body": "Part of this month's spending came out of your Emergency Fund. (18,000)",
+            "deepLink": "/dashboard"
+          }
+        ],
+        "scheduled": [],
+        "missed": [],
+        "truncated": 0
+      }
+    },
+    {
+      "name": "a savings warning already sent this month stays quiet past the 24h cooldown",
+      "now": "2026-11-20T10:00:00+05:30",
+      "tzOffsetMinutes": 330,
+      "savings": {
+        "status": "drawing",
+        "fromEmergencyFund": false,
+        "period": "2026-11"
+      },
+      "deliveries": {
+        "savings:2026-11:drawing": "2026-11-05T10:00:00+05:30"
+      },
+      "expect": {
+        "immediate": [],
+        "scheduled": [],
+        "missed": [],
+        "truncated": 0
+      }
+    },
+    {
+      "name": "the savings switch off means no savings warning",
+      "now": "2026-11-20T10:00:00+05:30",
+      "tzOffsetMinutes": 330,
+      "prefs": {
+        "categories": [
+          "budget"
+        ]
+      },
+      "savings": {
+        "status": "drawing",
+        "fromEmergencyFund": false,
+        "period": "2026-11"
       },
       "expect": {
         "immediate": [],
