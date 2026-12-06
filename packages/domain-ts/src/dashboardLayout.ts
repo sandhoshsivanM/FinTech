@@ -40,6 +40,7 @@ export const WIDGETS: WidgetDef[] = [
   { id: 'insight', title: 'Insight', size: 's' },
   { id: 'week', title: 'Last 7 days', size: 'l', minSize: 'm', live: true },
   { id: 'budgetMonth', title: 'Budget this month', size: 's' },
+  { id: 'savingsGuard', title: 'Savings this month', size: 's', live: true },
   { id: 'income', title: 'Income', size: 's' },
   { id: 'goalsSaved', title: 'Saved toward goals', size: 's', live: true },
   { id: 'spentWeek', title: 'Spent this week', size: 's', live: true },

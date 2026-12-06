@@ -18,6 +18,15 @@ import {
   Button, Field, Input, Select, ProgressBar, StatStrip,
 } from '@khazana/ui/ui';
 import { useConfirm } from '@khazana/screens/components/Confirm';
+import { categoryKind } from '@khazana/domain/categoryKind';
+import type { CategoryKind } from '@khazana/domain/types';
+import { Segmented } from '@khazana/ui/ui';
+
+const KIND_OPTIONS: { value: CategoryKind; label: string }[] = [
+  { value: 'need', label: 'Need' },
+  { value: 'want', label: 'Want' },
+  { value: 'save', label: 'Save' },
+];
 
 // ---- Status pill ----
 function StatusPill({ status }: { status: 'ok' | 'warning' | 'over' }) {
@@ -145,6 +154,15 @@ export default function BudgetPage() {
   const [addRollover, setAddRollover] = useState(false);
 
   // Categories not already budgeted
+  // Categories money is spent in. One that has only ever held income (Salary)
+  // is not a spending choice, so it is not offered a need/want label.
+  const spendCategories = useMemo(() => {
+    const incomeOnly = new Set<string>();
+    const spent = new Set<string>();
+    for (const t of txns) (t.type === 'income' ? incomeOnly : spent).add(t.categoryId);
+    return categories.filter((c) => spent.has(c.id) || !incomeOnly.has(c.id));
+  }, [categories, txns]);
+
   const availableCategories = useMemo(() => {
     const budgetedIds = new Set(budgets.map((b) => b.categoryId));
     return categories.filter((c) => !budgetedIds.has(c.id));
@@ -261,6 +279,39 @@ export default function BudgetPage() {
               </div>
             ))}
           </div>
+        </GlassCard>
+      )}
+
+      {/* Need / want / save. The want bucket is what the app exists to surface. */}
+      {spendCategories.length > 0 && (
+        <GlassCard>
+          <SectionHeader title="What counts as a want" info="budget.wants" />
+          <p className="text-xs text-muted mb-3">
+            Wants are the spending you could cut. Label each category once; the dashboard and the savings warning use it.
+          </p>
+          <ul className="grid gap-2.5">
+            {spendCategories.map((c) => {
+              const kind = categoryKind(c);
+              const noLimit = kind === 'want' && !budgets.some((b) => b.categoryId === c.id);
+              return (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <CategoryIcon name={c.icon} size={26} />
+                  <span className="fs-13.5 font-medium min-w-[7rem] mr-auto">{c.name}</span>
+                  {noLimit && (
+                    <button type="button" onClick={() => { setAddCategoryId(c.id); setShowAdd(true); }}
+                      className="focus-ring fs-12 font-semibold text-[var(--warning)] hover:underline">
+                      No limit yet · add one
+                    </button>
+                  )}
+                  <Segmented<CategoryKind>
+                    options={KIND_OPTIONS}
+                    value={(kind ?? '') as CategoryKind}
+                    onChange={(k) => put(STORE.category, { ...c, kind: k })}
+                  />
+                </li>
+              );
+            })}
+          </ul>
         </GlassCard>
       )}
 
