@@ -12,6 +12,10 @@ class Categories extends Table {
   TextColumn get name => text()();
   IntColumn get iconCodepoint => integer().nullable()();
 
+  /// 'need' | 'want' | 'save', or null for "use the default for the name".
+  /// Free text rather than an int enum so it matches the web vault's field.
+  TextColumn get kind => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

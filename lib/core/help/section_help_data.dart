@@ -24,6 +24,10 @@ const Map<String, HelpEntry> kWebSectionHelp = {
     'Budget this month',
     'What you have spent this calendar month against the total of all your budgets, including any amount rolled over from last month. Below it are the three categories closest to their limit.',
   ),
+  'dashboard.savingsGuard': HelpEntry(
+    'Savings this month',
+    'Whether this month\'s spending and investing fit inside this month\'s income, counting salary still due. At risk means today\'s pace would pass it by month end; using savings means it already has, or something was paid from your Emergency Fund account.',
+  ),
   'dashboard.latestTransactions': HelpEntry(
     'Latest transactions',
     'Your five most recent transactions, newest first. Tap one to view or edit it, or See all for the full list.',
@@ -86,7 +90,11 @@ const Map<String, HelpEntry> kWebSectionHelp = {
   ),
   'budget.guidance': HelpEntry(
     '50/30/20 guidance',
-    'A simple rule of thumb: about 50% of income on needs, 30% on wants and 20% on savings. The app does not sort your categories into these groups; use it as a yardstick when setting limits. It is a guideline, not financial advice.',
+    'A simple rule of thumb: about 50% of income on needs, 30% on wants and 20% on savings. Label your categories under ‘What counts as a want’ to see where yours stand; it is a guideline, not financial advice.',
+  ),
+  'budget.wants': HelpEntry(
+    'What counts as a want',
+    'Needs are spending you cannot skip, wants are spending you could cut, and save is money put aside. Built-in categories start with a label; change any once and it sticks. Wants without a monthly limit are flagged, because that is where a month quietly goes over.',
   ),
   'budget.newBudget': HelpEntry(
     'New budget',
