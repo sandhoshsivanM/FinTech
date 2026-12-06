@@ -7,7 +7,9 @@
  * to a second machine should not drag the first machine's notification settings
  * along with it.
  */
-import { DEFAULT_NOTIFY_PREFS, NOTIFY_CATEGORIES, type NotifyCategory, type NotifyPrefs } from '@khazana/domain/notificationScheduler';
+import {
+  DEFAULT_NOTIFY_PREFS, LEGACY_NOTIFY_CATEGORIES, NOTIFY_CATEGORIES, type NotifyCategory, type NotifyPrefs,
+} from '@khazana/domain/notificationScheduler';
 import { lsGet, lsSet } from './store';
 
 export const NOTIFY_PREFS_KEY = 'khazana-notify-prefs';
@@ -38,11 +40,18 @@ export function loadNotifyPrefs(): NotifyPrefs {
   const bool = (k: keyof NotifyPrefs, fallback: boolean) =>
     typeof parsed[k] === 'boolean' ? (parsed[k] as boolean) : fallback;
 
+  // A category added after these prefs were saved starts on: the user never
+  // turned it off, they just had not been offered it yet.
+  const known: string[] = Array.isArray(parsed.knownCategories)
+    ? parsed.knownCategories.filter(isCategory)
+    : [...LEGACY_NOTIFY_CATEGORIES];
+  const categories = Array.isArray(parsed.categories)
+    ? [...parsed.categories.filter(isCategory), ...NOTIFY_CATEGORIES.filter((c) => !known.includes(c))]
+    : DEFAULT_NOTIFY_PREFS.categories;
+
   return {
     enabled: bool('enabled', DEFAULT_NOTIFY_PREFS.enabled),
-    categories: Array.isArray(parsed.categories)
-      ? parsed.categories.filter(isCategory)
-      : DEFAULT_NOTIFY_PREFS.categories,
+    categories: [...new Set(categories)],
     quietStartMin: num('quietStartMin', DEFAULT_NOTIFY_PREFS.quietStartMin),
     quietEndMin: num('quietEndMin', DEFAULT_NOTIFY_PREFS.quietEndMin),
     reminderHour: num('reminderHour', DEFAULT_NOTIFY_PREFS.reminderHour),
@@ -61,7 +70,7 @@ export function loadNotifyPrefs(): NotifyPrefs {
 export const NOTIFY_PREFS_EVENT = 'khazana:notify-prefs';
 
 export function saveNotifyPrefs(prefs: NotifyPrefs): void {
-  lsSet(NOTIFY_PREFS_KEY, JSON.stringify(prefs));
+  lsSet(NOTIFY_PREFS_KEY, JSON.stringify({ ...prefs, knownCategories: NOTIFY_CATEGORIES }));
   cached = prefs;
   // Same-tab listeners: the storage event only fires in *other* tabs, so
   // without this the settings screen would update and the driver would not.

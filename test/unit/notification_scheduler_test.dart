@@ -44,6 +44,9 @@ void main() {
     final merged = <String, dynamic>{
       ...(fixture['basePrefs'] as Map).cast<String, dynamic>(),
       ...?overrides,
+      // The fixture states its categories outright, as the TS suite reads
+      // them; nothing in it is "new to the user".
+      'knownCategories': [for (final c in NotifyCategory.values) c.key],
     };
     return NotifyPrefs.fromJson(merged);
   }
@@ -80,6 +83,15 @@ void main() {
             amountText: b['amountText'] as String?,
           ),
       ],
+      savings: switch (c['savings']) {
+        final Map<String, dynamic> v => SavingsFact(
+            status: v['status'] as String,
+            fromEmergencyFund: v['fromEmergencyFund'] as bool,
+            period: v['period'] as String,
+            amountText: v['amountText'] as String?,
+          ),
+        _ => null,
+      },
       marketAlerts: [
         for (final m in (c['marketAlerts'] as List? ?? const []))
           PlannedNotification(
@@ -230,6 +242,16 @@ void main() {
       final back = NotifyPrefs.fromJson(jsonDecode(jsonEncode(p.toJson())));
       expect(back.toJson(), p.toJson());
       expect(back.digestHour, isNull);
+    });
+
+    test('prefs saved before "savings" existed get it switched on', () {
+      final p = NotifyPrefs.fromJson({'enabled': true, 'categories': ['budget']});
+      expect(p.categories, {NotifyCategory.budget, NotifyCategory.savings});
+    });
+
+    test('a category turned off after it was known stays off', () {
+      final saved = const NotifyPrefs(enabled: true, categories: {NotifyCategory.budget}).toJson();
+      expect(NotifyPrefs.fromJson(saved).categories, {NotifyCategory.budget});
     });
 
     test('a half-written preference falls back per field, not wholesale', () {

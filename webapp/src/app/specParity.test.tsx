@@ -122,7 +122,7 @@ describe('Calendar — "cells carry both figures", "future days are dimmed, not 
 
 describe('Budget — "envelope donut: spend by category against the total budgeted"', () => {
   const cat = (id: string, name: string): Category =>
-    ({ id, vaultId: 'v', name, kind: 'expense' } as Category);
+    ({ id, vaultId: 'v', name } as Category);
   const budget = (categoryId: string, limit: string): Budget =>
     ({ id: `b-${categoryId}`, vaultId: 'v', categoryId, amountLimit: limit,
       rolloverEnabled: false, alertThresholdPct: 80 } as Budget);

@@ -77,11 +77,20 @@ export interface Txn {
   cleared?: boolean;
 }
 
+/**
+ * What a category's spending is *for*: a need you cannot skip, a want you can
+ * cut, or money put aside. The point of the label is the want bucket — that is
+ * the spending the app exists to surface. Absent means "use the default for
+ * this name" (see `categoryKind`), so old vaults need no migration.
+ */
+export type CategoryKind = 'need' | 'want' | 'save';
+
 export interface Category {
   id: string;
   vaultId: string;
   name: string;
   icon?: string | null; // lucide icon name
+  kind?: CategoryKind | null;
 }
 
 export interface Budget {
@@ -478,7 +487,8 @@ export interface Account {
   profileId?: string;
   name: string;
   type: AccountType;
-  // cash | bank | credit_card | loan | investment | manual_asset | income | expense | equity
+  // cash | bank | credit_card | loan | investment | manual_asset | receivable | income | expense | equity
+  // (receivable: money a person owes you — see `receivables` in accountLedger)
   subtype: string;
   currency?: string;
   openingBalance: string; // natural magnitude (≥ 0); sign derived from type
