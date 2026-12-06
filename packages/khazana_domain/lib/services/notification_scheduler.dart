@@ -57,7 +57,8 @@ enum NotifyCategory {
   renewals('renewals'),
   goals('goals'),
   market('market'),
-  digest('digest');
+  digest('digest'),
+  savings('savings');
 
   const NotifyCategory(this.key);
   final String key;
@@ -65,6 +66,38 @@ enum NotifyCategory {
   static NotifyCategory fromKey(String k) =>
       NotifyCategory.values.firstWhere((c) => c.key == k,
           orElse: () => NotifyCategory.digest);
+}
+
+/// The categories that existed before saved preferences recorded which ones
+/// the user had been shown. Prefs without `knownCategories` were written when
+/// only these existed, so any other category is new to that user and starts
+/// switched on rather than silently off. Mirrors `LEGACY_NOTIFY_CATEGORIES`.
+const Set<NotifyCategory> kLegacyNotifyCategories = {
+  NotifyCategory.budget,
+  NotifyCategory.bills,
+  NotifyCategory.renewals,
+  NotifyCategory.goals,
+  NotifyCategory.market,
+  NotifyCategory.digest,
+};
+
+/// The savings guard, already evaluated by the caller. Only at-risk and
+/// drawing notify; on track is passed as null. Mirrors `SavingsFact`.
+class SavingsFact {
+  const SavingsFact({
+    required this.status,
+    required this.fromEmergencyFund,
+    required this.period,
+    this.amountText,
+  });
+
+  /// `at_risk` or `drawing`.
+  final String status;
+  final bool fromEmergencyFund;
+
+  /// `YYYY-MM`. Part of the dedupe key: one warning per stage per month.
+  final String period;
+  final String? amountText;
 }
 
 /// A dated thing the user should be reminded about before it happens.
@@ -160,6 +193,7 @@ class NotifyPrefs {
       NotifyCategory.goals,
       NotifyCategory.market,
       NotifyCategory.digest,
+      NotifyCategory.savings,
     },
     this.quietStartMin = 22 * 60,
     this.quietEndMin = 8 * 60,
@@ -238,6 +272,7 @@ class NotifyPrefs {
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
         'categories': [for (final c in NotifyCategory.values) if (categories.contains(c)) c.key],
+        'knownCategories': [for (final c in NotifyCategory.values) c.key],
         'quietStartMin': quietStartMin,
         'quietEndMin': quietEndMin,
         'reminderHour': reminderHour,
@@ -257,10 +292,22 @@ class NotifyPrefs {
     return NotifyPrefs(
       enabled: j['enabled'] is bool ? j['enabled'] as bool : d.enabled,
       categories: j['categories'] is List
-          ? {
-              for (final k in (j['categories'] as List).whereType<String>())
-                NotifyCategory.fromKey(k),
-            }
+          ? () {
+              // A category added after these prefs were saved starts on: the
+              // user never turned it off, they had not been offered it yet.
+              final known = j['knownCategories'] is List
+                  ? {
+                      for (final k in (j['knownCategories'] as List).whereType<String>())
+                        NotifyCategory.fromKey(k),
+                    }
+                  : kLegacyNotifyCategories;
+              return {
+                for (final k in (j['categories'] as List).whereType<String>())
+                  NotifyCategory.fromKey(k),
+                for (final c in NotifyCategory.values)
+                  if (!known.contains(c)) c,
+              };
+            }()
           : d.categories,
       quietStartMin: i('quietStartMin', d.quietStartMin),
       quietEndMin: i('quietEndMin', d.quietEndMin),
@@ -299,6 +346,7 @@ class NotificationPlanInput {
     this.prefs = const NotifyPrefs(),
     this.dueEvents = const [],
     this.budgets = const [],
+    this.savings,
     this.marketAlerts = const [],
     this.deliveries = const {},
     this.maxPending = 200,
@@ -319,6 +367,9 @@ class NotificationPlanInput {
   final NotifyPrefs prefs;
   final List<DueEvent> dueEvents;
   final List<BudgetFact> budgets;
+
+  /// This month's savings guard result, or null when on track.
+  final SavingsFact? savings;
 
   /// Already-triggered market rules, rendered by the caller's alert evaluator.
   /// These are fire-now only: a price crossing cannot be known in advance.
@@ -528,6 +579,35 @@ NotificationPlan planNotifications(NotificationPlanInput input) {
     }
   }
 
+  // --- Savings guard: once per stage per month, not on a daily cooldown. -----
+  // Daily repeats of "you are using your savings" become noise the user learns
+  // to swipe away. The delivery log keeps keys long enough to cover the month.
+  final sv = input.savings;
+  if (sv != null && prefs.allows(NotifyCategory.savings)) {
+    final key =
+        'savings:${sv.period}:${sv.status}${sv.fromEmergencyFund ? ':ef' : ''}';
+    if (!input.deliveries.containsKey(key)) {
+      immediate.add(PlannedNotification(
+        dedupeKey: key,
+        fireAt: input.now,
+        category: NotifyCategory.savings,
+        title: sv.status == 'drawing'
+            ? "You're using your savings"
+            : 'Heading into your savings',
+        body: _body(
+          sv.status == 'at_risk'
+              ? "At this month's pace, spending will pass your income before the month ends."
+              : sv.fromEmergencyFund
+                  ? "Part of this month's spending came out of your Emergency Fund."
+                  : "You've spent more than this month's income.",
+          sv.amountText,
+          prefs,
+        ),
+        deepLink: input.routes.dashboard,
+      ));
+    }
+  }
+
   // --- Market rules: cannot be known ahead of time, so fire-now only. -------
   if (prefs.allows(NotifyCategory.market)) {
     for (final m in input.marketAlerts) {
@@ -692,6 +772,7 @@ String _keyPrefix(NotifyCategory c) => switch (c) {
       NotifyCategory.budget => 'budget',
       NotifyCategory.market => 'market',
       NotifyCategory.digest => 'digest',
+      NotifyCategory.savings => 'savings',
     };
 
 String _title(NotifyCategory c, String label) => switch (c) {
