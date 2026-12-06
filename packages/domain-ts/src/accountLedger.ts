@@ -106,6 +106,27 @@ export function liquidBalance(accounts: Account[], postings: Posting[]): Decimal
   return moneyAccounts(accounts).reduce((s, a) => s.plus(balances.get(a.id) ?? ZERO), ZERO);
 }
 
+/**
+ * Money other people owe you: asset accounts with subtype `receivable`
+ * ("Saravana"), one row per person with something outstanding.
+ *
+ * Lending is a transfer from a bank or cash account into one of these, and
+ * being paid back is the reverse, so a loan to a friend is never counted as
+ * spending. These accounts are not MONEY_SUBTYPES, so they stay out of
+ * `liquidBalance` (it is not cash you hold) and in net worth (it is yours).
+ */
+export function receivables(
+  accounts: Account[],
+  postings: Posting[],
+): { account: Account; balance: Decimal }[] {
+  const balances = accountBalances(accounts, postings);
+  return accounts
+    .filter((a) => !a.archived && a.type === 'asset' && a.subtype === 'receivable')
+    .map((account) => ({ account, balance: balances.get(account.id) ?? ZERO }))
+    .filter((r) => r.balance.gt(0))
+    .sort((a, b) => b.balance.comparedTo(a.balance));
+}
+
 /** Net worth from the chart of accounts alone (asset + liability balances). */
 export function netWorthFromAccounts(accounts: Account[], postings: Posting[]): Decimal {
   const balances = accountBalances(accounts, postings);

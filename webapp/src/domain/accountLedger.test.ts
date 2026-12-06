@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest';
 import {
   accountBalances, allEntriesBalanced, isBalanced, netWorth,
   netWorthFromAccounts, postingsForEntry, postingsForTransfer,
-  liquidBalance, moneyAccounts,
+  liquidBalance, moneyAccounts, receivables,
 } from '@khazana/domain/accountLedger';
 import type { Account, AccountType, Holding, Posting, Transfer, TxnType } from '@khazana/domain/types';
 
@@ -149,5 +149,36 @@ describe('liquidBalance', () => {
     // in the bank was invisible to a sum over transactions.
     const p = entry('e', '3000', 'expense', 'b1', 'groceries');
     expect(liquidBalance([bank, groceries], p).toString()).toBe('47000');
+  });
+});
+
+describe('receivables — money lent is not spending', () => {
+  const bank = acct('bank', 'asset', 'bank', '35000');
+  const saravana = acct('saravana', 'asset', 'receivable');
+  const lend = (amount: string, from: string, to: string, id: string): Transfer => ({
+    id, vaultId: 'v', amount, fromAccountId: from, toAccountId: to, date: 0, createdAt: 0,
+  });
+
+  test('lending moves cash into a receivable: cash down, net worth unchanged', () => {
+    const p = postingsForTransfer(lend('2700', 'bank', 'saravana', 'l1'));
+    const accts = [bank, saravana];
+    expect(liquidBalance(accts, p).toString()).toBe('32300');
+    expect(netWorthFromAccounts(accts, p).toString()).toBe('35000');
+    const r = receivables(accts, p);
+    expect(r.map((x) => [x.account.id, x.balance.toString()])).toEqual([['saravana', '2700']]);
+  });
+
+  test('being paid back clears it from the list', () => {
+    const p = [
+      ...postingsForTransfer(lend('2700', 'bank', 'saravana', 'l1')),
+      ...postingsForTransfer(lend('2700', 'saravana', 'bank', 'l2')),
+    ];
+    expect(receivables([bank, saravana], p)).toEqual([]);
+    expect(liquidBalance([bank, saravana], p).toString()).toBe('35000');
+  });
+
+  test('archived and non-receivable accounts are not listed', () => {
+    const old = { ...acct('old', 'asset', 'receivable', '500'), archived: true };
+    expect(receivables([bank, old], [])).toEqual([]);
   });
 });

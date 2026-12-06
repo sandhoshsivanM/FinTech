@@ -16,7 +16,7 @@ import {
   shiftOutOfQuietHours,
   stableId,
   suppressed,
-  type BudgetFact,
+  type BudgetFact, type SavingsFact,
   type TodayFact,
   type DueEvent,
   type NotificationPlanInput,
@@ -81,6 +81,7 @@ function inputFrom(c: Record<string, unknown>): NotificationPlanInput {
       amountText: (e.amountText as string) ?? null,
     })),
     budgets: ((c.budgets as Record<string, unknown>[]) ?? []) as unknown as BudgetFact[],
+    savings: (c.savings as SavingsFact | undefined) ?? null,
     marketAlerts: ((c.marketAlerts as ExpectedShape[]) ?? []).map((m): PlannedNotification => ({
       dedupeKey: m.dedupeKey,
       fireAt: ms(m.fireAt),
