@@ -222,6 +222,10 @@ export const SECTION_HELP = {
     title: "Budget this month",
     body: "What you have spent this calendar month against the total of all your budgets, including any amount rolled over from last month. Below it are the three categories closest to their limit.",
   },
+  "dashboard.savingsGuard": {
+    title: "Savings this month",
+    body: "Whether this month's spending and investing fit inside this month's income, counting salary still due. At risk means today's pace would pass it by month end; using savings means it already has, or something was paid from your Emergency Fund account.",
+  },
   "dashboard.latestTransactions": {
     title: "Latest transactions",
     body: "Your five most recent transactions, newest first. Tap one to view or edit it, or See all for the full list.",
@@ -290,7 +294,11 @@ export const SECTION_HELP = {
   },
   "budget.guidance": {
     title: "50/30/20 guidance",
-    body: "A simple rule of thumb: about 50% of income on needs, 30% on wants and 20% on savings. The app does not sort your categories into these groups; use it as a yardstick when setting limits. It is a guideline, not financial advice.",
+    body: "A simple rule of thumb: about 50% of income on needs, 30% on wants and 20% on savings. Label your categories under ‘What counts as a want’ to see where yours stand; it is a guideline, not financial advice.",
+  },
+  "budget.wants": {
+    title: "What counts as a want",
+    body: "Needs are spending you cannot skip, wants are spending you could cut, and save is money put aside. Built-in categories start with a label; change any once and it sticks. Wants without a monthly limit are flagged, because that is where a month quietly goes over.",
   },
   "budget.newBudget": {
     title: "New budget",
@@ -325,6 +333,10 @@ export const SECTION_HELP = {
   "accounts.reassign": {
     title: "Transactions not on a real account",
     body: "Entries recorded before you added accounts all sit on the built-in Cash account. Pick the account they really came from, usually your salary account, to move them all at once and rewrite their ledger entries. Entries you already tagged are left alone.",
+  },
+  "accounts.receivable": {
+    title: "People who owe you",
+    body: "Money you lent, one line per person. Lending moves money from your account to them and getting it back moves it home, so it never counts as spending. It is not in your cash total, but it is still yours, so it stays in net worth.",
   },
   "accounts.form": {
     title: "Add an account",

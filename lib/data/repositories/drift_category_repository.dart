@@ -31,6 +31,7 @@ class DriftCategoryRepository implements ICategoryRepository {
         vaultId: Value(c.vaultId),
         name: Value(c.name),
         iconCodepoint: Value(c.iconCodepoint),
+        kind: Value(c.kind),
       ));
 
   static Category _toEntity(CategoryRow r) => Category(
@@ -38,5 +39,6 @@ class DriftCategoryRepository implements ICategoryRepository {
         vaultId: r.vaultId,
         name: r.name,
         iconCodepoint: r.iconCodepoint,
+        kind: r.kind,
       );
 }

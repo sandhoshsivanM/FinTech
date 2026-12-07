@@ -144,6 +144,14 @@ class _NotificationSettingsScreenState
             onChanged: _toggle,
           ),
           _CategoryTile(
+            category: NotifyCategory.savings,
+            title: 'Using your savings',
+            subtitle: 'When spending is on course to pass this month\'s income',
+            enabled: on,
+            prefs: prefs,
+            onChanged: _toggle,
+          ),
+          _CategoryTile(
             category: NotifyCategory.market,
             title: 'Price and weight alerts',
             subtitle: 'Only while Khazana is open — see below',

@@ -16,8 +16,10 @@
  * APR and a term that an account row has nowhere to put.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Landmark, Wallet, Plus, Pencil, Trash2, Archive, ArrowRightLeft, X } from 'lucide-react';
+import { Landmark, Wallet, Plus, Pencil, Trash2, Archive, ArrowRightLeft, X, HandCoins } from 'lucide-react';
+import Link from 'next/link';
 import { useApp, uid, cashAcctId } from '@khazana/screens/store';
+import Decimal from 'decimal.js';
 import { D, ZERO } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
 import { STORE, type Account } from '@khazana/domain/types';
@@ -265,6 +267,10 @@ export default function AccountsPage() {
         </StaggerItem>
       ))}
 
+      <StaggerItem>
+        <PeopleWhoOwe />
+      </StaggerItem>
+
       {accounts.some((a) => a.archived) && (
         <StaggerItem>
           <p className="fs-12.5 text-muted">
@@ -278,6 +284,94 @@ export default function AccountsPage() {
 }
 
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Money lent to people, one account per person (subtype `receivable`).
+ *
+ * Lending is a transfer from a bank or cash account to the person, and being
+ * paid back is the reverse, so a loan to a friend never shows up as spending —
+ * the bug that made a ₹2,700 loan read as a utility bill. These balances are
+ * kept out of the cash total above and stay in net worth.
+ */
+function PeopleWhoOwe() {
+  const accounts = useApp((s) => s.accounts);
+  const postings = useApp((s) => s.postings);
+  const vaultId = useApp((s) => s.vaultId);
+  const ghost = useApp((s) => s.ghost);
+  const put = useApp((s) => s.put);
+  const fmt = useFmt();
+  const [name, setName] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const people = useMemo(
+    () => accounts.filter((a) => !a.archived && a.type === 'asset' && a.subtype === 'receivable')
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [accounts],
+  );
+  const balances = useMemo(() => accountBalances(accounts, postings), [accounts, postings]);
+  const total = people.reduce((s, a) => s.plus(Decimal.max(ZERO, balances.get(a.id) ?? ZERO)), ZERO);
+  const mask = (v: string) => (ghost ? '••••' : v);
+
+  const add = async () => {
+    const n = name.trim();
+    if (!n) return;
+    await put(STORE.account, {
+      id: uid(), vaultId, name: n, type: 'asset', subtype: 'receivable', openingBalance: '0',
+    } as Account & { id: string } & Record<string, unknown>);
+    setName('');
+    setOpen(false);
+  };
+
+  const pill = 'focus-ring inline-flex items-center h-8 px-3 rounded-full fs-12.5 font-semibold btn-soft';
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex items-center gap-2.5 px-4 min-[900px]:px-5 py-4 border-b border-line">
+        <HandCoins size={17} className="text-muted" />
+        <CardTitle info="accounts.receivable" className="fs-16 font-medium tracking-[-0.01em]">People who owe you</CardTitle>
+        {people.length > 0 && <span className="ml-auto chip tnum">{mask(fmt.money(total))}</span>}
+      </div>
+      <ul>
+        {people.map((a) => {
+          const bal = balances.get(a.id) ?? ZERO;
+          return (
+            <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 min-[900px]:px-5 py-3.5 border-b border-line">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium fs-14 truncate">{a.name}</span>
+                <span className="block fs-11.5 text-muted">{bal.gt(0) ? 'To get back' : 'All settled'}</span>
+              </span>
+              <span className="fs-15 tnum">{mask(fmt.money(Decimal.max(ZERO, bal)))}</span>
+              <span className="flex gap-1.5">
+                <Link href={`/add?mode=transfer&to=${encodeURIComponent(a.id)}`} className={pill}>Lend</Link>
+                {bal.gt(0) && (
+                  <Link href={`/add?mode=transfer&from=${encodeURIComponent(a.id)}`} className={pill}>Got back</Link>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="px-4 min-[900px]:px-5 py-3.5">
+        {open ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Who">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Saravana"
+                onKeyDown={(e) => { if (e.key === 'Enter') void add(); }} />
+            </Field>
+            <Button onClick={() => void add()} disabled={!name.trim()}>Add person</Button>
+            <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setOpen(true)} className={pill}>
+            <Plus size={14} className="mr-1" /> Add a person
+          </button>
+        )}
+        {people.length === 0 && !open && (
+          <p className="mt-2 fs-12 text-muted">Lent someone money? Record it here so it is not counted as spending.</p>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function AccountForm({ editing, vaultId, onDone }: {
   editing: Account | null; vaultId: string; onDone: () => void;

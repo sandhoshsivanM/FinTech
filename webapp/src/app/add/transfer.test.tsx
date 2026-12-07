@@ -112,3 +112,81 @@ describe('add screen — transfers', () => {
     expect(put.mock.calls[0][1]).toMatchObject({ accountId: `acct-cash-${PROFILE}` });
   });
 });
+
+describe('add screen — money lent', () => {
+  const person: Account = { ...acct('sar', 'Saravana'), subtype: 'receivable' };
+  let del: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    cleanup();
+    seed([acct('a1', 'HDFC Salary'), acct('a2', 'Emergency Fund'), person]);
+    del = vi.fn(async () => {});
+    useApp.setState({ del: del as never });
+  });
+
+  test('people are offered as a separate group on both ends of a transfer', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'Transfer' }));
+    const to = screen.getByLabelText(/^To account/);
+    const group = to.querySelector('optgroup[label="People who owe you"]');
+    expect(group?.textContent).toContain('Saravana');
+    expect(screen.getByLabelText('From account').querySelector('optgroup')).not.toBeNull();
+  });
+
+  test('?to= presets the person, so Lend is one amount away', async () => {
+    window.history.replaceState(null, '', '/add?mode=transfer&to=sar');
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      expect(screen.getByLabelText(/^To account/)).toHaveValue('sar');
+      await user.type(screen.getByLabelText('Amount'), '2700');
+      await user.selectOptions(screen.getByLabelText('From account'), 'a1');
+      await user.click(screen.getByRole('button', { name: 'Save Transfer' }));
+      expect(put.mock.calls[0]).toEqual(['transfer', expect.objectContaining({ fromAccountId: 'a1', toAccountId: 'sar' })]);
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  test('?from= presets the person as the source for Got back', () => {
+    window.history.replaceState(null, '', '/add?mode=transfer&from=sar');
+    try {
+      renderPage();
+      expect(screen.getByLabelText('From account')).toHaveValue('sar');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  test('an expense re-recorded as money lent becomes a transfer and the expense goes', async () => {
+    useApp.setState({
+      txns: [{
+        id: 't1', vaultId: 'v', profileId: PROFILE, amount: '2700', type: 'expense',
+        categoryId: 'c1', date: Date.UTC(2026, 10, 12), createdAt: 0, accountId: 'a1', merchant: 'Saravana kadan',
+      }],
+    });
+    window.history.replaceState(null, '', '/add?id=t1');
+    try {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(screen.getByRole('button', { name: 'This was money I lent' }));
+      expect(screen.getByRole('status')).toHaveTextContent(/money lent/);
+      await user.selectOptions(screen.getByLabelText(/^To account/), 'sar');
+      await user.click(screen.getByRole('button', { name: 'Save Transfer' }));
+
+      const [type, record] = put.mock.calls[0];
+      expect(type).toBe('transfer');
+      expect(record).toMatchObject({ amount: '2700.00', fromAccountId: 'a1', toAccountId: 'sar' });
+      expect(record.id).not.toBe('t1');
+      expect(del).toHaveBeenCalledWith('txn', 't1');
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  test('the convert offer is only on an expense being edited', () => {
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'This was money I lent' })).toBeNull();
+  });
+});

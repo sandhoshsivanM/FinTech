@@ -1013,6 +1013,7 @@ function NotificationsSection() {
     { key: 'renewals', title: 'Insurance renewals', sub: 'When a policy is about to renew' },
     { key: 'goals', title: 'Goal target dates', sub: 'As a savings goal reaches its date' },
     { key: 'budget', title: 'Budget thresholds', sub: 'When a transaction crosses one' },
+    { key: 'savings', title: 'Using your savings', sub: 'When this month\'s spending heads past your income' },
     { key: 'market', title: 'Price and weight alerts', sub: 'Against the last price you entered' },
     { key: 'digest', title: 'While you were away', sub: 'What passed since your last visit' },
   ];
