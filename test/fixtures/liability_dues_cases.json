@@ -1,0 +1,210 @@
+{
+  "_comment": [
+    "Shared fixture for liabilityDues (liabilityDues.ts / LiabilityDues.dues),",
+    "loaded byte-identically by webapp/src/domain/liabilityDues.test.ts and",
+    "test/unit/liability_dues_test.dart (test/fixtures/ holds the same file).",
+    "",
+    "The window runs from `now` for `windowDays`. Expected dues are LOCAL noon on",
+    "`day` of the month `monthOffset` after now's month, oldest first; amounts are",
+    "Decimals compared as strings."
+  ],
+  "now": {
+    "year": 2026,
+    "month": 11,
+    "day": 20,
+    "hour": 10
+  },
+  "windowDays": 75,
+  "cases": [
+    {
+      "name": "pay-later with a fixed EMI stops after the instalments left",
+      "liabilities": [
+        {
+          "id": "s",
+          "name": "Snapmint",
+          "kind": "bnpl",
+          "principal": "2333",
+          "aprPct": "0",
+          "emiAmount": "1167",
+          "dueDay": 5,
+          "instalmentsLeft": 2
+        }
+      ],
+      "expect": [
+        {
+          "id": "s",
+          "amount": "1167",
+          "monthOffset": 1,
+          "day": 5
+        },
+        {
+          "id": "s",
+          "amount": "1167",
+          "monthOffset": 2,
+          "day": 5
+        }
+      ]
+    },
+    {
+      "name": "pay-later without an EMI splits the balance over what is left",
+      "liabilities": [
+        {
+          "id": "a",
+          "name": "Axio",
+          "kind": "bnpl",
+          "principal": "1970",
+          "aprPct": "0",
+          "dueDay": 25,
+          "instalmentsLeft": 2
+        }
+      ],
+      "expect": [
+        {
+          "id": "a",
+          "amount": "985",
+          "monthOffset": 0,
+          "day": 25
+        },
+        {
+          "id": "a",
+          "amount": "985",
+          "monthOffset": 1,
+          "day": 25
+        }
+      ]
+    },
+    {
+      "name": "a card is due in full every month; day 31 clamps to a short month",
+      "liabilities": [
+        {
+          "id": "c",
+          "name": "Axis card",
+          "kind": "credit_card",
+          "principal": "12000",
+          "aprPct": "42",
+          "dueDay": 31
+        }
+      ],
+      "expect": [
+        {
+          "id": "c",
+          "amount": "12000",
+          "monthOffset": 0,
+          "day": 30
+        },
+        {
+          "id": "c",
+          "amount": "12000",
+          "monthOffset": 1,
+          "day": 31
+        },
+        {
+          "id": "c",
+          "amount": "12000",
+          "monthOffset": 2,
+          "day": 31
+        }
+      ]
+    },
+    {
+      "name": "an older loan with only a term repeats its EMI",
+      "liabilities": [
+        {
+          "id": "l",
+          "name": "Bike loan",
+          "kind": "loan",
+          "principal": "100000",
+          "aprPct": "12",
+          "termMonths": 12,
+          "dueDay": 10
+        }
+      ],
+      "expect": [
+        {
+          "id": "l",
+          "amount": "8884.88",
+          "monthOffset": 1,
+          "day": 10
+        },
+        {
+          "id": "l",
+          "amount": "8884.88",
+          "monthOffset": 2,
+          "day": 10
+        }
+      ]
+    },
+    {
+      "name": "nothing without a due day, a balance, or instalments left",
+      "liabilities": [
+        {
+          "id": "x",
+          "name": "No day",
+          "kind": "bnpl",
+          "principal": "900",
+          "aprPct": "0",
+          "emiAmount": "300",
+          "instalmentsLeft": 3
+        },
+        {
+          "id": "y",
+          "name": "Paid off",
+          "kind": "loan",
+          "principal": "0",
+          "aprPct": "10",
+          "termMonths": 6,
+          "dueDay": 3
+        },
+        {
+          "id": "z",
+          "name": "Finished",
+          "kind": "bnpl",
+          "principal": "500",
+          "aprPct": "0",
+          "emiAmount": "500",
+          "dueDay": 3,
+          "instalmentsLeft": 0
+        }
+      ],
+      "expect": []
+    },
+    {
+      "name": "several debts come out in date order",
+      "liabilities": [
+        {
+          "id": "s",
+          "name": "Snapmint",
+          "kind": "bnpl",
+          "principal": "2333",
+          "aprPct": "0",
+          "emiAmount": "1167",
+          "dueDay": 5,
+          "instalmentsLeft": 1
+        },
+        {
+          "id": "a",
+          "name": "Axio",
+          "kind": "bnpl",
+          "principal": "985",
+          "aprPct": "0",
+          "dueDay": 25,
+          "instalmentsLeft": 1
+        }
+      ],
+      "expect": [
+        {
+          "id": "a",
+          "amount": "985",
+          "monthOffset": 0,
+          "day": 25
+        },
+        {
+          "id": "s",
+          "amount": "1167",
+          "monthOffset": 1,
+          "day": 5
+        }
+      ]
+    }
+  ]
+}

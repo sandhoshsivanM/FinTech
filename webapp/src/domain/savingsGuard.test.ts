@@ -6,11 +6,12 @@
 import { describe, test, expect } from 'vitest';
 import { savingsDrawdown } from '@khazana/domain/savingsGuard';
 import { categoryKind } from '@khazana/domain/categoryKind';
-import type { Goal, RecurringRule, Txn } from '@khazana/domain/types';
+import type { Goal, Liability, RecurringRule, Txn } from '@khazana/domain/types';
 import fixture from './__fixtures__/savings_drawdown_cases.json';
 
 type FTxn = { amount: number; type: Txn['type']; day: number; monthOffset?: number; account?: string };
-type FRule = { amount: number; type: Txn['type']; day: number };
+type FRule = { amount: number; type: Txn['type']; day: number; merchant?: string };
+type FInput = { txns?: FTxn[]; recurring?: FRule[]; liabilities?: Omit<Liability, 'vaultId'>[] };
 const { year, month, day, hour } = fixture.now;
 const NOW = new Date(year, month - 1, day, hour).getTime();
 const at = (d: number, offset = 0) => new Date(year, month - 1 + offset, d, 12).getTime();
@@ -20,22 +21,23 @@ const goals: Goal[] = [{
   targetAmount: '100000', currentAmount: '0', accountId: 'ef',
 }];
 
-function run(input: { txns?: FTxn[]; recurring?: FRule[] }) {
+function run(input: FInput) {
   const txns: Txn[] = (input.txns ?? []).map((t, i) => ({
     id: `t${i}`, vaultId: 'v', amount: String(t.amount), type: t.type, categoryId: 'c',
     date: at(t.day, t.monthOffset ?? 0), createdAt: NOW, accountId: t.account ?? 'bank',
   }));
   const recurring: RecurringRule[] = (input.recurring ?? []).map((r, i) => ({
     id: `r${i}`, vaultId: 'v', amount: String(r.amount), type: r.type, categoryId: 'c',
-    frequency: 'monthly', nextRun: at(r.day),
+    frequency: 'monthly', nextRun: at(r.day), merchant: r.merchant ?? null,
   }));
-  return savingsDrawdown(txns, recurring, goals, NOW);
+  const liabilities: Liability[] = (input.liabilities ?? []).map((l) => ({ ...l, vaultId: 'v' }));
+  return savingsDrawdown(txns, recurring, goals, NOW, liabilities);
 }
 
 describe('savingsDrawdown — shared fixture', () => {
   for (const c of fixture.cases) {
     test(c.name, () => {
-      const r = run(c.input as { txns?: FTxn[]; recurring?: FRule[] });
+      const r = run(c.input as FInput);
       expect({
         status: r.status,
         drawnSoFar: r.drawnSoFar.toString(),

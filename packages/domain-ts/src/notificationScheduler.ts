@@ -32,10 +32,9 @@
  *
  * ## Dedupe keys
  *
- *   bill:<ruleId>:<epochDay>
+ *   bill:<ruleId or liabilityId>:<epochDay>
  *   renewal:<insuranceId>:<epochDay>:<leadDays>
  *   goal:<goalId>:<epochDay>
- *   liability:<liabilityId>:<epochDay>
  *   budget:<categoryId>:<YYYY-MM>:<thresholdPct>
  *   digest:<YYYY-MM-DD>
  *

@@ -5,7 +5,8 @@
 // shared fixture savings_drawdown_cases.json.
 import Decimal from 'decimal.js';
 import { D, ZERO } from './money';
-import type { Goal, RecurringRule, Txn } from './types';
+import type { Goal, Liability, RecurringRule, Txn } from './types';
+import { uncoveredInstalmentsDue } from './liabilityDues';
 import { advance } from './recurrence';
 import { forMonth, shiftMonths } from './period';
 
@@ -39,6 +40,10 @@ const DAY = 86_400_000;
  * come in yet and no recurring income is set up, last month's income stands in,
  * so the first days before payday do not read as a crisis.
  *
+ * Loan and pay-later EMIs still due this month count as recurring expenses,
+ * unless a recurring rule already stands for them. Card bills do not: the
+ * swipes behind them were counted as they happened.
+ *
  * "Everyday pace" leaves out single expenses of a tenth of the month's expected
  * income or more: one rent payment or one big purchase on day 3 says nothing
  * about day 20, and projecting it forward would cry wolf all month.
@@ -48,6 +53,7 @@ export function savingsDrawdown(
   recurring: RecurringRule[],
   goals: Goal[],
   now = Date.now(),
+  liabilities: Liability[] = [],
 ): SavingsDrawdown {
   const month = forMonth(now);
   const emergencyAccounts = new Set(
@@ -76,6 +82,7 @@ export function savingsDrawdown(
       next = advance(next, r.frequency);
     }
   }
+  dueOut = dueOut.plus(uncoveredInstalmentsDue(liabilities, recurring, now, month.end));
 
   let expectedIncome = income.plus(dueIn);
   if (expectedIncome.isZero()) {
