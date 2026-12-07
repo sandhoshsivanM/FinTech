@@ -8,7 +8,9 @@ import 'package:khazana_domain/entities/budget.dart';
 import 'package:khazana_domain/entities/transaction.dart';
 import 'package:khazana_domain/services/budget_calculator.dart';
 import 'package:khazana_domain/services/notification_scheduler.dart';
+import 'package:khazana_domain/services/liability_dues.dart';
 import 'package:khazana_domain/services/savings_guard.dart';
+import '../../liabilities/providers/liability_providers.dart';
 import '../../transactions/providers/category_providers.dart';
 import '../../transactions/providers/recurring_providers.dart';
 import '../../transactions/providers/transaction_providers.dart';
@@ -23,7 +25,22 @@ final savingsDrawdownProvider = Provider<SavingsDrawdown>((ref) {
   final state = ref.watch(transactionListProvider);
   final txns = state is TransactionData ? state.transactions : const <Txn>[];
   final rules = ref.watch(recurringListProvider).valueOrNull ?? const [];
-  return SavingsGuard.drawdown(txns, rules);
+  final debts = ref.watch(liabilityListProvider).valueOrNull ?? const [];
+  return SavingsGuard.drawdown(txns, rules, liabilities: debts);
+});
+
+/// Loan and pay-later EMIs still to pay before month end. Card bills are not
+/// spending, so they are left out.
+final emisDueThisMonthProvider = Provider<Decimal>((ref) {
+  final debts = ref.watch(liabilityListProvider).valueOrNull ?? const [];
+  final now = DateTime.now();
+  final end = DateTime(now.year, now.month + 1)
+      .subtract(const Duration(milliseconds: 1));
+  return LiabilityDues.dues(
+          debts.where((l) => l.isInstalment).toList(),
+          now.add(const Duration(milliseconds: 1)),
+          end)
+      .fold(Decimal.zero, (s, d) => s + d.amount);
 });
 
 /// This month's spending on categories labelled (or defaulting to) want.
