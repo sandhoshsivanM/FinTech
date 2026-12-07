@@ -22,6 +22,7 @@ import {
   type SavingsFact,
 } from '@khazana/domain/notificationScheduler';
 import { savingsDrawdown } from '@khazana/domain/savingsGuard';
+import { liabilityDueEvents } from '@khazana/domain/liabilityDues';
 import { evaluateAlerts, triggered } from '@khazana/domain/alerts';
 import { spentForCategory } from '@khazana/domain/finance';
 import { currentMonth } from '@khazana/domain/period';
@@ -66,6 +67,7 @@ export function useNotificationDriver() {
   const goals = useApp((s) => s.goals);
   const holdings = useApp((s) => s.holdings);
   const alerts = useApp((s) => s.alerts);
+  const liabilities = useApp((s) => s.liabilities);
 
   const dueEvents = useMemo<DueEvent[]>(() => {
     const out: DueEvent[] = [];
@@ -103,8 +105,10 @@ export function useNotificationDriver() {
         amountText: g.targetAmount,
       });
     }
+    // EMIs and card bills: the next payment of each, as a bill.
+    if (now) out.push(...liabilityDueEvents(liabilities, now, '/liabilities'));
     return out;
-  }, [recurring, insurances, goals]);
+  }, [recurring, insurances, goals, liabilities, now]);
 
   const plan = useMemo<NotificationPlan>(() => {
     if (!prefs.enabled) return EMPTY_PLAN;
@@ -147,7 +151,7 @@ export function useNotificationDriver() {
       }));
 
     // The savings guard: only at-risk and drawing are worth a notification.
-    const guard = savingsDrawdown(txns, recurring, goals, now);
+    const guard = savingsDrawdown(txns, recurring, goals, now, liabilities);
     const shown = guard.status === 'at_risk'
       ? guard.projected
       : guard.fromEmergencyFund.gt(0) ? guard.fromEmergencyFund : guard.drawnSoFar;
@@ -169,7 +173,7 @@ export function useNotificationDriver() {
       marketAlerts,
       deliveries: log,
     });
-  }, [prefs, now, budgets, txns, categories, alerts, holdings, insurances, dueEvents, log, recurring, goals]);
+  }, [prefs, now, budgets, txns, categories, alerts, holdings, insurances, dueEvents, log, recurring, goals, liabilities]);
 
   // Only the first mounted instance dispatches. The hook is used in more than
   // one place — the frame, to actually post notifications, and the bell, to
