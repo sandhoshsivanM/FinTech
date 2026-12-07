@@ -19,7 +19,9 @@ import {
   type DueEvent,
   type NotificationPlan,
   type PlannedNotification,
+  type SavingsFact,
 } from '@khazana/domain/notificationScheduler';
+import { savingsDrawdown } from '@khazana/domain/savingsGuard';
 import { evaluateAlerts, triggered } from '@khazana/domain/alerts';
 import { spentForCategory } from '@khazana/domain/finance';
 import { currentMonth } from '@khazana/domain/period';
@@ -144,6 +146,18 @@ export function useNotificationDriver() {
         deepLink: '/alerts',
       }));
 
+    // The savings guard: only at-risk and drawing are worth a notification.
+    const guard = savingsDrawdown(txns, recurring, goals, now);
+    const shown = guard.status === 'at_risk'
+      ? guard.projected
+      : guard.fromEmergencyFund.gt(0) ? guard.fromEmergencyFund : guard.drawnSoFar;
+    const savings: SavingsFact | null = guard.status === 'ok' ? null : {
+      status: guard.status,
+      fromEmergencyFund: guard.fromEmergencyFund.gt(0),
+      period,
+      amountText: Math.round(shown.toNumber()).toLocaleString('en-IN'),
+    };
+
     return planNotifications({
       now,
       tzOffsetMinutes: -new Date(now).getTimezoneOffset(),
@@ -151,10 +165,11 @@ export function useNotificationDriver() {
       prefs,
       dueEvents,
       budgets: budgetFacts,
+      savings,
       marketAlerts,
       deliveries: log,
     });
-  }, [prefs, now, budgets, txns, categories, alerts, holdings, insurances, dueEvents, log]);
+  }, [prefs, now, budgets, txns, categories, alerts, holdings, insurances, dueEvents, log, recurring, goals]);
 
   // Only the first mounted instance dispatches. The hook is used in more than
   // one place — the frame, to actually post notifications, and the bell, to
