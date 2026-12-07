@@ -5,9 +5,12 @@ import 'dart:io';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:khazana_domain/entities/liability.dart';
 import 'package:khazana_domain/entities/recurring_rule.dart';
 import 'package:khazana_domain/entities/transaction.dart';
 import 'package:khazana_domain/services/savings_guard.dart';
+
+import '../support/liability_fixture.dart';
 
 const _fixturePath = 'test/fixtures/savings_drawdown_cases.json';
 const _webFixturePath = 'webapp/src/domain/__fixtures__/savings_drawdown_cases.json';
@@ -45,9 +48,15 @@ void main() {
           categoryId: 'c',
           frequency: Frequency.monthly,
           nextRun: at(r['day'] as int),
+          merchant: r['merchant'] as String?,
         ),
     ];
-    return SavingsGuard.drawdown(txns, rules, emergencyAccountIds: {'ef'}, now: now);
+    final List<Liability> liabilities = [
+      for (final l in (input['liabilities'] as List? ?? const []))
+        liabilityFromFixture((l as Map).cast<String, dynamic>()),
+    ];
+    return SavingsGuard.drawdown(txns, rules,
+        emergencyAccountIds: {'ef'}, liabilities: liabilities, now: now);
   }
 
   group('SavingsGuard.drawdown — shared fixture', () {
