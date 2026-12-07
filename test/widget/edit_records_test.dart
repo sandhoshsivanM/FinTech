@@ -16,6 +16,7 @@ import 'package:khazana/features/insurance/screens/insurance_screen.dart';
 import 'package:khazana/features/liabilities/providers/liability_providers.dart';
 import 'package:khazana/features/liabilities/screens/liabilities_screen.dart';
 import 'package:khazana/features/transactions/providers/category_providers.dart';
+import 'package:khazana/features/transactions/providers/recurring_providers.dart';
 import 'package:khazana/features/transactions/providers/transaction_providers.dart';
 import 'package:khazana_domain/entities/budget.dart';
 import 'package:khazana_domain/entities/category.dart';
@@ -121,6 +122,9 @@ void main() {
           transactionListProvider.overrideWith(
             (ref) => _FixedTxns(TransactionData(const [])),
           ),
+          // The loan form's cost panel reads recurring rules; a database
+          // stream left open here would keep db.close() waiting forever.
+          recurringListProvider.overrideWith((ref) => Stream.value(const [])),
           ...overrides,
         ],
         child: MaterialApp(home: screen),

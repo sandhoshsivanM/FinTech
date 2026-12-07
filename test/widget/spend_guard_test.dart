@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:khazana/core/di/data_providers.dart';
 import 'package:khazana/features/budget/providers/budget_providers.dart';
 import 'package:khazana/features/budget/screens/budget_screen.dart';
+import 'package:khazana/features/liabilities/providers/liability_providers.dart';
 import 'package:khazana/features/transactions/providers/category_providers.dart';
 import 'package:khazana/features/transactions/providers/recurring_providers.dart';
 import 'package:khazana/features/transactions/providers/transaction_providers.dart';
@@ -70,6 +71,7 @@ void main() {
             .overrideWith((ref) => _FixedTxns(TransactionData(t))),
         categoryListProvider.overrideWith((ref) => Stream.value(_cats)),
         recurringListProvider.overrideWith((ref) => Stream.value(const [])),
+        liabilityListProvider.overrideWith((ref) => Stream.value(const [])),
         budgetListProvider.overrideWith((ref) => Stream.value([
               Budget(
                   id: 'b',
