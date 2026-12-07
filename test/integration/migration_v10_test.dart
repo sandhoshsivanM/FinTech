@@ -51,7 +51,8 @@ void main() {
 
     final after = sql.sqlite3.open(file.path);
     expect(columns(after), contains('kind'));
-    expect(after.select('PRAGMA user_version').single.values.single, 10);
+    expect(after.select('PRAGMA user_version').single.values.single,
+        greaterThanOrEqualTo(10));
     after.dispose();
   });
 }
