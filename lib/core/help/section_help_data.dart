@@ -294,7 +294,15 @@ const Map<String, HelpEntry> kWebSectionHelp = {
   ),
   'liabilities.form': HelpEntry(
     'New liability',
-    'Add or edit a loan or credit card. Enter the outstanding balance and APR (yearly interest rate); for a loan add the term in months so the EMI can be worked out, and for a card add the credit limit to track utilisation.',
+    'Add a loan, pay-later loan or credit card with what you owe now. Add the due day and instalments left so each EMI is reminded and counted in this month\'s savings check; leave the EMI blank to work it out. For a card add the limit and due day.',
+  ),
+  'liabilities.bnpl': HelpEntry(
+    'Pay later',
+    'Buy-now-pay-later and small EMI purchases from apps such as Snapmint or Simpl. Each is small, but together they take a fixed slice of every month\'s income before you spend anything, which is why they are counted here.',
+  ),
+  'liabilities.impact': HelpEntry(
+    'What this costs you',
+    'The monthly payment, anything paid beyond the price (interest or fees), and your total EMIs a month before and after. If it would push this month past your income, you see that here before saving.',
   ),
   'liabilities.payoffSimulator': HelpEntry(
     'Debt payoff simulator',

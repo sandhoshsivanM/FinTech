@@ -93,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -175,6 +175,28 @@ class AppDatabase extends _$AppDatabase {
               await m.createTable(categories);
             } else {
               await _addColumnIfMissing(m, categories, categories.kind);
+            }
+          }
+          // v11: EMI due dates, pay-later loans and card limits on
+          // liabilities. Every column is nullable: an existing loan keeps
+          // working exactly as before until the user adds a due day.
+          if (from < 11) {
+            final cols = await customSelect(
+                    'PRAGMA table_info("${liabilities.actualTableName}")')
+                .get();
+            if (cols.isEmpty) {
+              await m.createTable(liabilities);
+            } else {
+              for (final c in <GeneratedColumn>[
+                liabilities.creditLimit,
+                liabilities.lender,
+                liabilities.emiAmount,
+                liabilities.dueDay,
+                liabilities.instalmentsLeft,
+                liabilities.statementDay,
+              ]) {
+                await _addColumnIfMissing(m, liabilities, c);
+              }
             }
           }
         },

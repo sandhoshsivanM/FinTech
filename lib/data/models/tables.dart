@@ -109,11 +109,21 @@ class Liabilities extends Table {
   TextColumn get id => text()();
   TextColumn get vaultId => text()();
   TextColumn get name => text()();
-  TextColumn get kind => text()(); // 'credit_card' | 'loan'
+  TextColumn get kind => text()(); // 'credit_card' | 'loan' | 'bnpl'
   TextColumn get principal => text().map(const DecimalConverter())();
   TextColumn get aprPct => text().map(const DecimalConverter())();
   IntColumn get termMonths => integer().nullable()(); // for loans/EMIs
   IntColumn get createdAt => integer()();
+
+  // v11: due dates and pay-later. All nullable, so existing rows stay valid.
+  TextColumn get creditLimit =>
+      text().map(const DecimalConverter()).nullable()();
+  TextColumn get lender => text().nullable()();
+  TextColumn get emiAmount =>
+      text().map(const DecimalConverter()).nullable()();
+  IntColumn get dueDay => integer().nullable()();
+  IntColumn get instalmentsLeft => integer().nullable()();
+  IntColumn get statementDay => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

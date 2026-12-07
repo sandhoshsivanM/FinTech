@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:decimal/decimal.dart';
 import 'package:khazana_domain/entities/recurring_rule.dart';
 import 'package:khazana_domain/entities/transaction.dart';
+import 'package:khazana_domain/services/liability_dues.dart';
 import 'package:khazana_domain/services/notification_scheduler.dart';
 import '../../features/capture/providers/capture_providers.dart';
 import '../../features/investments/providers/sip_providers.dart';
@@ -190,6 +191,16 @@ class NotificationSyncService {
       }
     } on Object catch (e) {
       debugPrint('NotificationSync: goals unavailable ($e)');
+    }
+
+    // EMIs and card bills: the next payment of each debt, as a bill.
+    try {
+      final debts =
+          await first(_ref.read(liabilityRepositoryProvider).watch(vaultId));
+      events.addAll(LiabilityDues.dueEvents(
+          debts, DateTime.now(), '/app/liabilities'));
+    } on Object catch (e) {
+      debugPrint('NotificationSync: liabilities unavailable ($e)');
     }
 
     return events;

@@ -26,6 +26,12 @@ class DriftLiabilityRepository implements ILiabilityRepository {
         principal: Value(l.principal),
         aprPct: Value(l.aprPct),
         termMonths: Value(l.termMonths),
+        creditLimit: Value(l.creditLimit),
+        lender: Value(l.lender),
+        emiAmount: Value(l.emiAmount),
+        dueDay: Value(l.dueDay),
+        instalmentsLeft: Value(l.instalmentsLeft),
+        statementDay: Value(l.statementDay),
         createdAt: Value(DateTime.now().millisecondsSinceEpoch),
       ));
 
@@ -40,5 +46,11 @@ class DriftLiabilityRepository implements ILiabilityRepository {
         principal: r.principal,
         aprPct: r.aprPct,
         termMonths: r.termMonths,
+        creditLimit: r.creditLimit,
+        lender: r.lender,
+        emiAmount: r.emiAmount,
+        dueDay: r.dueDay,
+        instalmentsLeft: r.instalmentsLeft,
+        statementDay: r.statementDay,
       );
 }
