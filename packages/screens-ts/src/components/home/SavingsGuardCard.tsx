@@ -10,6 +10,7 @@ import { currentMonth } from '@khazana/domain/period';
 import { savingsDrawdown } from '@khazana/domain/savingsGuard';
 import { categoryKind } from '@khazana/domain/categoryKind';
 import { receivables } from '@khazana/domain/accountLedger';
+import { isInstalment, liabilityDues } from '@khazana/domain/liabilityDues';
 import { GlassCard } from '@khazana/ui/ui';
 import { CardTitle } from '@khazana/ui/Hint';
 
@@ -25,13 +26,14 @@ export function SavingsGuardCard() {
   const categories = useApp((s) => s.categories);
   const accounts = useApp((s) => s.accounts);
   const postings = useApp((s) => s.postings);
+  const liabilities = useApp((s) => s.liabilities);
   const ghost = useApp((s) => s.ghost);
   const fmt = useFmt();
   const now = useNow(60_000);
 
   const data = useMemo(() => {
     if (!now) return null;
-    const guard = savingsDrawdown(txns, recurring, goals, now);
+    const guard = savingsDrawdown(txns, recurring, goals, now, liabilities);
     const month = currentMonth(now);
     const wantIds = new Set(categories.filter((c) => categoryKind(c) === 'want').map((c) => c.id));
     let wants = ZERO;
@@ -41,11 +43,14 @@ export function SavingsGuardCard() {
       }
     }
     const owed = receivables(accounts, postings);
-    return { guard, wants, owed };
-  }, [txns, recurring, goals, categories, accounts, postings, now]);
+    // EMIs still to pay before month end; card bills are not spending.
+    const emisDue = liabilityDues(liabilities.filter(isInstalment), now + 1, month.end)
+      .reduce((s, d) => s.plus(d.amount), ZERO);
+    return { guard, wants, owed, emisDue };
+  }, [txns, recurring, goals, categories, accounts, postings, liabilities, now]);
 
   if (!data) return null;
-  const { guard, wants, owed } = data;
+  const { guard, wants, owed, emisDue } = data;
   const owedTotal = owed.reduce((s, r) => s.plus(r.balance), ZERO);
   const money = (v: Parameters<typeof fmt.money>[0]) => (ghost ? '••••' : fmt.money(v));
 
@@ -83,6 +88,13 @@ export function SavingsGuardCard() {
         <span className="text-ink-soft">Spent on wants</span>
         <span className="tnum font-medium">{money(wants)}</span>
       </p>
+      {emisDue.gt(0) && (
+        <Link href="/liabilities" data-testid="savings-guard-emis"
+          className="mt-2 flex items-baseline justify-between fs-12.5 text-ink-soft hover:text-ink">
+          <span>EMIs still due this month</span>
+          <span className="tnum font-medium">{money(emisDue)}</span>
+        </Link>
+      )}
       {owed.length > 0 && (
         <Link href="/accounts" className="mt-2 flex items-baseline justify-between fs-12.5 text-ink-soft hover:text-ink">
           <span className="truncate">

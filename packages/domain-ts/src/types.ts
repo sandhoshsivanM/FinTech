@@ -435,7 +435,8 @@ export interface Alert {
   dataAsOf?: number | null;
 }
 
-export type LiabilityKind = 'credit_card' | 'loan';
+/** `bnpl` = pay-later: a small, usually interest-free, fixed-instalment loan. */
+export type LiabilityKind = 'credit_card' | 'loan' | 'bnpl';
 
 export interface Liability {
   id: string;
@@ -443,10 +444,21 @@ export interface Liability {
   profileId?: string;
   name: string;
   kind: LiabilityKind;
+  /** Balance owed now. */
   principal: string;
   aprPct: string;
   termMonths?: number | null;
   creditLimit?: string | null;
+  /** Who lent it, e.g. "Snapmint". Also used to spot a recurring rule that already covers it. */
+  lender?: string | null;
+  /** The fixed monthly payment, when known. Otherwise derived with `emi()`. */
+  emiAmount?: string | null;
+  /** Day of the month the payment (or card bill) is due, 1–31. */
+  dueDay?: number | null;
+  /** Payments still to make, counting the next one. 0 = finished. */
+  instalmentsLeft?: number | null;
+  /** Cards: day of the month the statement is generated. */
+  statementDay?: number | null;
 }
 
 export type Frequency = 'daily' | 'weekly' | 'monthly' | 'yearly';

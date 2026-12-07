@@ -1560,6 +1560,7 @@ class _SavingsGuardCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final g = ref.watch(savingsDrawdownProvider);
     final wants = ref.watch(wantsSpendProvider);
+    final emisDue = ref.watch(emisDueThisMonthProvider);
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
 
@@ -1619,6 +1620,16 @@ class _SavingsGuardCard extends ConsumerWidget {
               Text(Money.format(wants), style: text.bodyMedium),
             ],
           ),
+          if (emisDue > Decimal.zero)
+            Row(
+              key: const ValueKey('savings-guard-emis'),
+              children: [
+                Expanded(
+                    child: Text('EMIs still due this month',
+                        style: text.bodySmall)),
+                Text(Money.format(emisDue), style: text.bodyMedium),
+              ],
+            ),
         ],
       ),
     );

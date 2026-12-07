@@ -1,7 +1,9 @@
 import 'package:decimal/decimal.dart';
 
+import '../entities/liability.dart';
 import '../entities/recurring_rule.dart';
 import '../entities/transaction.dart';
+import 'liability_dues.dart';
 import 'recurrence_calculator.dart';
 
 /// Need / want / save for a category. Mirrors `categoryKind.ts`.
@@ -90,6 +92,7 @@ abstract final class SavingsGuard {
     List<Txn> txns,
     List<RecurringRule> recurring, {
     Set<String> emergencyAccountIds = const {},
+    List<Liability> liabilities = const [],
     DateTime? now,
   }) {
     final at = now ?? DateTime.now();
@@ -129,6 +132,10 @@ abstract final class SavingsGuard {
         next = _recurrence.next(next, r.frequency);
       }
     }
+    // Loan and pay-later EMIs still due, unless a rule above already covers
+    // them. Card bills are not added: their swipes were counted already.
+    dueOut += LiabilityDues.uncoveredInstalmentsDue(
+        liabilities, recurring, at, DateTime.fromMillisecondsSinceEpoch(end));
 
     var expected = income + dueIn;
     if (expected == Decimal.zero) {

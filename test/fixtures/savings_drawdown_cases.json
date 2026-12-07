@@ -8,7 +8,9 @@
     "month before), so the IST desk and the UTC CI runner read the same days.",
     "Every case has an emergency-fund goal whose account id is 'ef'; a txn with",
     "\"account\": \"ef\" was paid from it. Recurring rules are monthly; `day` is",
-    "their next run. Amounts are rupees; expected Decimals are compared as strings."
+    "their next run. Amounts are rupees; expected Decimals are compared as strings.",
+    "Optional `liabilities` mirror Liability (dueDay, instalmentsLeft, emiAmount);",
+    "an optional rule `merchant` shows the guard not counting a loan twice."
   ],
   "now": {
     "year": 2026,
@@ -689,6 +691,174 @@
         "status": "at_risk",
         "drawnSoFar": "0",
         "projected": "2900",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "pay-later EMIs still due this month push it into savings",
+      "input": {
+        "txns": [
+          {
+            "amount": 30000,
+            "type": "income",
+            "day": 1
+          },
+          {
+            "amount": 20000,
+            "type": "expense",
+            "day": 2
+          }
+        ],
+        "liabilities": [
+          {
+            "id": "snap",
+            "name": "Snapmint",
+            "kind": "bnpl",
+            "principal": "12000",
+            "aprPct": "0",
+            "emiAmount": "6000",
+            "dueDay": 25,
+            "instalmentsLeft": 2
+          },
+          {
+            "id": "axio",
+            "name": "Axio loan",
+            "lender": "Axio",
+            "kind": "bnpl",
+            "principal": "5000",
+            "aprPct": "0",
+            "emiAmount": "5000",
+            "dueDay": 28,
+            "instalmentsLeft": 1
+          }
+        ]
+      },
+      "expect": {
+        "status": "at_risk",
+        "drawnSoFar": "0",
+        "projected": "1000",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "a card bill is not counted again — its swipes already were",
+      "input": {
+        "txns": [
+          {
+            "amount": 30000,
+            "type": "income",
+            "day": 1
+          },
+          {
+            "amount": 20000,
+            "type": "expense",
+            "day": 2
+          }
+        ],
+        "liabilities": [
+          {
+            "id": "card",
+            "name": "Axis card",
+            "kind": "credit_card",
+            "principal": "50000",
+            "aprPct": "42",
+            "dueDay": 25
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "drawnSoFar": "0",
+        "projected": "0",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "an EMI a recurring rule already covers is not counted twice",
+      "input": {
+        "txns": [
+          {
+            "amount": 30000,
+            "type": "income",
+            "day": 1
+          },
+          {
+            "amount": 20000,
+            "type": "expense",
+            "day": 2
+          }
+        ],
+        "recurring": [
+          {
+            "amount": 6000,
+            "type": "expense",
+            "day": 25,
+            "merchant": "snapmint EMI"
+          }
+        ],
+        "liabilities": [
+          {
+            "id": "snap",
+            "name": "Snapmint",
+            "kind": "bnpl",
+            "principal": "12000",
+            "aprPct": "0",
+            "emiAmount": "6000",
+            "dueDay": 25,
+            "instalmentsLeft": 2
+          },
+          {
+            "id": "axio",
+            "name": "Axio loan",
+            "lender": "Axio",
+            "kind": "bnpl",
+            "principal": "5000",
+            "aprPct": "0",
+            "emiAmount": "5000",
+            "dueDay": 28,
+            "instalmentsLeft": 1
+          }
+        ]
+      },
+      "expect": {
+        "status": "at_risk",
+        "drawnSoFar": "0",
+        "projected": "1000",
+        "fromEmergencyFund": "0"
+      }
+    },
+    {
+      "name": "an EMI already due earlier this month is not projected again",
+      "input": {
+        "txns": [
+          {
+            "amount": 30000,
+            "type": "income",
+            "day": 1
+          },
+          {
+            "amount": 20000,
+            "type": "expense",
+            "day": 2
+          }
+        ],
+        "liabilities": [
+          {
+            "id": "snap",
+            "name": "Snapmint",
+            "kind": "bnpl",
+            "principal": "12000",
+            "aprPct": "0",
+            "emiAmount": "6000",
+            "dueDay": 5,
+            "instalmentsLeft": 2
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "drawnSoFar": "0",
+        "projected": "0",
         "fromEmergencyFund": "0"
       }
     }

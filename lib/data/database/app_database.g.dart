@@ -2323,9 +2323,59 @@ class $LiabilitiesTable extends Liabilities
   late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
       'created_at', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _creditLimitMeta =
+      const VerificationMeta('creditLimit');
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, vaultId, name, kind, principal, aprPct, termMonths, createdAt];
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> creditLimit =
+      GeneratedColumn<String>('credit_limit', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<Decimal?>($LiabilitiesTable.$convertercreditLimitn);
+  static const VerificationMeta _lenderMeta = const VerificationMeta('lender');
+  @override
+  late final GeneratedColumn<String> lender = GeneratedColumn<String>(
+      'lender', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _emiAmountMeta =
+      const VerificationMeta('emiAmount');
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> emiAmount =
+      GeneratedColumn<String>('emi_amount', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<Decimal?>($LiabilitiesTable.$converteremiAmountn);
+  static const VerificationMeta _dueDayMeta = const VerificationMeta('dueDay');
+  @override
+  late final GeneratedColumn<int> dueDay = GeneratedColumn<int>(
+      'due_day', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _instalmentsLeftMeta =
+      const VerificationMeta('instalmentsLeft');
+  @override
+  late final GeneratedColumn<int> instalmentsLeft = GeneratedColumn<int>(
+      'instalments_left', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _statementDayMeta =
+      const VerificationMeta('statementDay');
+  @override
+  late final GeneratedColumn<int> statementDay = GeneratedColumn<int>(
+      'statement_day', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        vaultId,
+        name,
+        kind,
+        principal,
+        aprPct,
+        termMonths,
+        createdAt,
+        creditLimit,
+        lender,
+        emiAmount,
+        dueDay,
+        instalmentsLeft,
+        statementDay
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2373,6 +2423,28 @@ class $LiabilitiesTable extends Liabilities
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    context.handle(_creditLimitMeta, const VerificationResult.success());
+    if (data.containsKey('lender')) {
+      context.handle(_lenderMeta,
+          lender.isAcceptableOrUnknown(data['lender']!, _lenderMeta));
+    }
+    context.handle(_emiAmountMeta, const VerificationResult.success());
+    if (data.containsKey('due_day')) {
+      context.handle(_dueDayMeta,
+          dueDay.isAcceptableOrUnknown(data['due_day']!, _dueDayMeta));
+    }
+    if (data.containsKey('instalments_left')) {
+      context.handle(
+          _instalmentsLeftMeta,
+          instalmentsLeft.isAcceptableOrUnknown(
+              data['instalments_left']!, _instalmentsLeftMeta));
+    }
+    if (data.containsKey('statement_day')) {
+      context.handle(
+          _statementDayMeta,
+          statementDay.isAcceptableOrUnknown(
+              data['statement_day']!, _statementDayMeta));
+    }
     return context;
   }
 
@@ -2400,6 +2472,20 @@ class $LiabilitiesTable extends Liabilities
           .read(DriftSqlType.int, data['${effectivePrefix}term_months']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+      creditLimit: $LiabilitiesTable.$convertercreditLimitn.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}credit_limit'])),
+      lender: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}lender']),
+      emiAmount: $LiabilitiesTable.$converteremiAmountn.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}emi_amount'])),
+      dueDay: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}due_day']),
+      instalmentsLeft: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}instalments_left']),
+      statementDay: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}statement_day']),
     );
   }
 
@@ -2412,6 +2498,14 @@ class $LiabilitiesTable extends Liabilities
       const DecimalConverter();
   static TypeConverter<Decimal, String> $converteraprPct =
       const DecimalConverter();
+  static TypeConverter<Decimal, String> $convertercreditLimit =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $convertercreditLimitn =
+      NullAwareTypeConverter.wrap($convertercreditLimit);
+  static TypeConverter<Decimal, String> $converteremiAmount =
+      const DecimalConverter();
+  static TypeConverter<Decimal?, String?> $converteremiAmountn =
+      NullAwareTypeConverter.wrap($converteremiAmount);
 }
 
 class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
@@ -2423,6 +2517,12 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
   final Decimal aprPct;
   final int? termMonths;
   final int createdAt;
+  final Decimal? creditLimit;
+  final String? lender;
+  final Decimal? emiAmount;
+  final int? dueDay;
+  final int? instalmentsLeft;
+  final int? statementDay;
   const LiabilityRow(
       {required this.id,
       required this.vaultId,
@@ -2431,7 +2531,13 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
       required this.principal,
       required this.aprPct,
       this.termMonths,
-      required this.createdAt});
+      required this.createdAt,
+      this.creditLimit,
+      this.lender,
+      this.emiAmount,
+      this.dueDay,
+      this.instalmentsLeft,
+      this.statementDay});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2451,6 +2557,26 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
       map['term_months'] = Variable<int>(termMonths);
     }
     map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || creditLimit != null) {
+      map['credit_limit'] = Variable<String>(
+          $LiabilitiesTable.$convertercreditLimitn.toSql(creditLimit));
+    }
+    if (!nullToAbsent || lender != null) {
+      map['lender'] = Variable<String>(lender);
+    }
+    if (!nullToAbsent || emiAmount != null) {
+      map['emi_amount'] = Variable<String>(
+          $LiabilitiesTable.$converteremiAmountn.toSql(emiAmount));
+    }
+    if (!nullToAbsent || dueDay != null) {
+      map['due_day'] = Variable<int>(dueDay);
+    }
+    if (!nullToAbsent || instalmentsLeft != null) {
+      map['instalments_left'] = Variable<int>(instalmentsLeft);
+    }
+    if (!nullToAbsent || statementDay != null) {
+      map['statement_day'] = Variable<int>(statementDay);
+    }
     return map;
   }
 
@@ -2466,6 +2592,22 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
           ? const Value.absent()
           : Value(termMonths),
       createdAt: Value(createdAt),
+      creditLimit: creditLimit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditLimit),
+      lender:
+          lender == null && nullToAbsent ? const Value.absent() : Value(lender),
+      emiAmount: emiAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(emiAmount),
+      dueDay:
+          dueDay == null && nullToAbsent ? const Value.absent() : Value(dueDay),
+      instalmentsLeft: instalmentsLeft == null && nullToAbsent
+          ? const Value.absent()
+          : Value(instalmentsLeft),
+      statementDay: statementDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(statementDay),
     );
   }
 
@@ -2481,6 +2623,12 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
       aprPct: serializer.fromJson<Decimal>(json['aprPct']),
       termMonths: serializer.fromJson<int?>(json['termMonths']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
+      creditLimit: serializer.fromJson<Decimal?>(json['creditLimit']),
+      lender: serializer.fromJson<String?>(json['lender']),
+      emiAmount: serializer.fromJson<Decimal?>(json['emiAmount']),
+      dueDay: serializer.fromJson<int?>(json['dueDay']),
+      instalmentsLeft: serializer.fromJson<int?>(json['instalmentsLeft']),
+      statementDay: serializer.fromJson<int?>(json['statementDay']),
     );
   }
   @override
@@ -2495,6 +2643,12 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
       'aprPct': serializer.toJson<Decimal>(aprPct),
       'termMonths': serializer.toJson<int?>(termMonths),
       'createdAt': serializer.toJson<int>(createdAt),
+      'creditLimit': serializer.toJson<Decimal?>(creditLimit),
+      'lender': serializer.toJson<String?>(lender),
+      'emiAmount': serializer.toJson<Decimal?>(emiAmount),
+      'dueDay': serializer.toJson<int?>(dueDay),
+      'instalmentsLeft': serializer.toJson<int?>(instalmentsLeft),
+      'statementDay': serializer.toJson<int?>(statementDay),
     };
   }
 
@@ -2506,7 +2660,13 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
           Decimal? principal,
           Decimal? aprPct,
           Value<int?> termMonths = const Value.absent(),
-          int? createdAt}) =>
+          int? createdAt,
+          Value<Decimal?> creditLimit = const Value.absent(),
+          Value<String?> lender = const Value.absent(),
+          Value<Decimal?> emiAmount = const Value.absent(),
+          Value<int?> dueDay = const Value.absent(),
+          Value<int?> instalmentsLeft = const Value.absent(),
+          Value<int?> statementDay = const Value.absent()}) =>
       LiabilityRow(
         id: id ?? this.id,
         vaultId: vaultId ?? this.vaultId,
@@ -2516,6 +2676,15 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
         aprPct: aprPct ?? this.aprPct,
         termMonths: termMonths.present ? termMonths.value : this.termMonths,
         createdAt: createdAt ?? this.createdAt,
+        creditLimit: creditLimit.present ? creditLimit.value : this.creditLimit,
+        lender: lender.present ? lender.value : this.lender,
+        emiAmount: emiAmount.present ? emiAmount.value : this.emiAmount,
+        dueDay: dueDay.present ? dueDay.value : this.dueDay,
+        instalmentsLeft: instalmentsLeft.present
+            ? instalmentsLeft.value
+            : this.instalmentsLeft,
+        statementDay:
+            statementDay.present ? statementDay.value : this.statementDay,
       );
   LiabilityRow copyWithCompanion(LiabilitiesCompanion data) {
     return LiabilityRow(
@@ -2528,6 +2697,17 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
       termMonths:
           data.termMonths.present ? data.termMonths.value : this.termMonths,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      creditLimit:
+          data.creditLimit.present ? data.creditLimit.value : this.creditLimit,
+      lender: data.lender.present ? data.lender.value : this.lender,
+      emiAmount: data.emiAmount.present ? data.emiAmount.value : this.emiAmount,
+      dueDay: data.dueDay.present ? data.dueDay.value : this.dueDay,
+      instalmentsLeft: data.instalmentsLeft.present
+          ? data.instalmentsLeft.value
+          : this.instalmentsLeft,
+      statementDay: data.statementDay.present
+          ? data.statementDay.value
+          : this.statementDay,
     );
   }
 
@@ -2541,14 +2721,33 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
           ..write('principal: $principal, ')
           ..write('aprPct: $aprPct, ')
           ..write('termMonths: $termMonths, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('creditLimit: $creditLimit, ')
+          ..write('lender: $lender, ')
+          ..write('emiAmount: $emiAmount, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('instalmentsLeft: $instalmentsLeft, ')
+          ..write('statementDay: $statementDay')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(
-      id, vaultId, name, kind, principal, aprPct, termMonths, createdAt);
+      id,
+      vaultId,
+      name,
+      kind,
+      principal,
+      aprPct,
+      termMonths,
+      createdAt,
+      creditLimit,
+      lender,
+      emiAmount,
+      dueDay,
+      instalmentsLeft,
+      statementDay);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2560,7 +2759,13 @@ class LiabilityRow extends DataClass implements Insertable<LiabilityRow> {
           other.principal == this.principal &&
           other.aprPct == this.aprPct &&
           other.termMonths == this.termMonths &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.creditLimit == this.creditLimit &&
+          other.lender == this.lender &&
+          other.emiAmount == this.emiAmount &&
+          other.dueDay == this.dueDay &&
+          other.instalmentsLeft == this.instalmentsLeft &&
+          other.statementDay == this.statementDay);
 }
 
 class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
@@ -2572,6 +2777,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
   final Value<Decimal> aprPct;
   final Value<int?> termMonths;
   final Value<int> createdAt;
+  final Value<Decimal?> creditLimit;
+  final Value<String?> lender;
+  final Value<Decimal?> emiAmount;
+  final Value<int?> dueDay;
+  final Value<int?> instalmentsLeft;
+  final Value<int?> statementDay;
   final Value<int> rowid;
   const LiabilitiesCompanion({
     this.id = const Value.absent(),
@@ -2582,6 +2793,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
     this.aprPct = const Value.absent(),
     this.termMonths = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.creditLimit = const Value.absent(),
+    this.lender = const Value.absent(),
+    this.emiAmount = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.instalmentsLeft = const Value.absent(),
+    this.statementDay = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LiabilitiesCompanion.insert({
@@ -2593,6 +2810,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
     required Decimal aprPct,
     this.termMonths = const Value.absent(),
     required int createdAt,
+    this.creditLimit = const Value.absent(),
+    this.lender = const Value.absent(),
+    this.emiAmount = const Value.absent(),
+    this.dueDay = const Value.absent(),
+    this.instalmentsLeft = const Value.absent(),
+    this.statementDay = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         vaultId = Value(vaultId),
@@ -2610,6 +2833,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
     Expression<String>? aprPct,
     Expression<int>? termMonths,
     Expression<int>? createdAt,
+    Expression<String>? creditLimit,
+    Expression<String>? lender,
+    Expression<String>? emiAmount,
+    Expression<int>? dueDay,
+    Expression<int>? instalmentsLeft,
+    Expression<int>? statementDay,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2621,6 +2850,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
       if (aprPct != null) 'apr_pct': aprPct,
       if (termMonths != null) 'term_months': termMonths,
       if (createdAt != null) 'created_at': createdAt,
+      if (creditLimit != null) 'credit_limit': creditLimit,
+      if (lender != null) 'lender': lender,
+      if (emiAmount != null) 'emi_amount': emiAmount,
+      if (dueDay != null) 'due_day': dueDay,
+      if (instalmentsLeft != null) 'instalments_left': instalmentsLeft,
+      if (statementDay != null) 'statement_day': statementDay,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2634,6 +2869,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
       Value<Decimal>? aprPct,
       Value<int?>? termMonths,
       Value<int>? createdAt,
+      Value<Decimal?>? creditLimit,
+      Value<String?>? lender,
+      Value<Decimal?>? emiAmount,
+      Value<int?>? dueDay,
+      Value<int?>? instalmentsLeft,
+      Value<int?>? statementDay,
       Value<int>? rowid}) {
     return LiabilitiesCompanion(
       id: id ?? this.id,
@@ -2644,6 +2885,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
       aprPct: aprPct ?? this.aprPct,
       termMonths: termMonths ?? this.termMonths,
       createdAt: createdAt ?? this.createdAt,
+      creditLimit: creditLimit ?? this.creditLimit,
+      lender: lender ?? this.lender,
+      emiAmount: emiAmount ?? this.emiAmount,
+      dueDay: dueDay ?? this.dueDay,
+      instalmentsLeft: instalmentsLeft ?? this.instalmentsLeft,
+      statementDay: statementDay ?? this.statementDay,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2677,6 +2924,26 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
+    if (creditLimit.present) {
+      map['credit_limit'] = Variable<String>(
+          $LiabilitiesTable.$convertercreditLimitn.toSql(creditLimit.value));
+    }
+    if (lender.present) {
+      map['lender'] = Variable<String>(lender.value);
+    }
+    if (emiAmount.present) {
+      map['emi_amount'] = Variable<String>(
+          $LiabilitiesTable.$converteremiAmountn.toSql(emiAmount.value));
+    }
+    if (dueDay.present) {
+      map['due_day'] = Variable<int>(dueDay.value);
+    }
+    if (instalmentsLeft.present) {
+      map['instalments_left'] = Variable<int>(instalmentsLeft.value);
+    }
+    if (statementDay.present) {
+      map['statement_day'] = Variable<int>(statementDay.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2694,6 +2961,12 @@ class LiabilitiesCompanion extends UpdateCompanion<LiabilityRow> {
           ..write('aprPct: $aprPct, ')
           ..write('termMonths: $termMonths, ')
           ..write('createdAt: $createdAt, ')
+          ..write('creditLimit: $creditLimit, ')
+          ..write('lender: $lender, ')
+          ..write('emiAmount: $emiAmount, ')
+          ..write('dueDay: $dueDay, ')
+          ..write('instalmentsLeft: $instalmentsLeft, ')
+          ..write('statementDay: $statementDay, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14984,6 +15257,12 @@ typedef $$LiabilitiesTableCreateCompanionBuilder = LiabilitiesCompanion
   required Decimal aprPct,
   Value<int?> termMonths,
   required int createdAt,
+  Value<Decimal?> creditLimit,
+  Value<String?> lender,
+  Value<Decimal?> emiAmount,
+  Value<int?> dueDay,
+  Value<int?> instalmentsLeft,
+  Value<int?> statementDay,
   Value<int> rowid,
 });
 typedef $$LiabilitiesTableUpdateCompanionBuilder = LiabilitiesCompanion
@@ -14996,6 +15275,12 @@ typedef $$LiabilitiesTableUpdateCompanionBuilder = LiabilitiesCompanion
   Value<Decimal> aprPct,
   Value<int?> termMonths,
   Value<int> createdAt,
+  Value<Decimal?> creditLimit,
+  Value<String?> lender,
+  Value<Decimal?> emiAmount,
+  Value<int?> dueDay,
+  Value<int?> instalmentsLeft,
+  Value<int?> statementDay,
   Value<int> rowid,
 });
 
@@ -15035,6 +15320,29 @@ class $$LiabilitiesTableFilterComposer
 
   ColumnFilters<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get creditLimit =>
+      $composableBuilder(
+          column: $table.creditLimit,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get lender => $composableBuilder(
+      column: $table.lender, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get emiAmount =>
+      $composableBuilder(
+          column: $table.emiAmount,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get instalmentsLeft => $composableBuilder(
+      column: $table.instalmentsLeft,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get statementDay => $composableBuilder(
+      column: $table.statementDay, builder: (column) => ColumnFilters(column));
 }
 
 class $$LiabilitiesTableOrderingComposer
@@ -15069,6 +15377,26 @@ class $$LiabilitiesTableOrderingComposer
 
   ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get creditLimit => $composableBuilder(
+      column: $table.creditLimit, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get lender => $composableBuilder(
+      column: $table.lender, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get emiAmount => $composableBuilder(
+      column: $table.emiAmount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dueDay => $composableBuilder(
+      column: $table.dueDay, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get instalmentsLeft => $composableBuilder(
+      column: $table.instalmentsLeft,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get statementDay => $composableBuilder(
+      column: $table.statementDay,
+      builder: (column) => ColumnOrderings(column));
 }
 
 class $$LiabilitiesTableAnnotationComposer
@@ -15103,6 +15431,25 @@ class $$LiabilitiesTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get creditLimit =>
+      $composableBuilder(
+          column: $table.creditLimit, builder: (column) => column);
+
+  GeneratedColumn<String> get lender =>
+      $composableBuilder(column: $table.lender, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get emiAmount =>
+      $composableBuilder(column: $table.emiAmount, builder: (column) => column);
+
+  GeneratedColumn<int> get dueDay =>
+      $composableBuilder(column: $table.dueDay, builder: (column) => column);
+
+  GeneratedColumn<int> get instalmentsLeft => $composableBuilder(
+      column: $table.instalmentsLeft, builder: (column) => column);
+
+  GeneratedColumn<int> get statementDay => $composableBuilder(
+      column: $table.statementDay, builder: (column) => column);
 }
 
 class $$LiabilitiesTableTableManager extends RootTableManager<
@@ -15139,6 +15486,12 @@ class $$LiabilitiesTableTableManager extends RootTableManager<
             Value<Decimal> aprPct = const Value.absent(),
             Value<int?> termMonths = const Value.absent(),
             Value<int> createdAt = const Value.absent(),
+            Value<Decimal?> creditLimit = const Value.absent(),
+            Value<String?> lender = const Value.absent(),
+            Value<Decimal?> emiAmount = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
+            Value<int?> instalmentsLeft = const Value.absent(),
+            Value<int?> statementDay = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               LiabilitiesCompanion(
@@ -15150,6 +15503,12 @@ class $$LiabilitiesTableTableManager extends RootTableManager<
             aprPct: aprPct,
             termMonths: termMonths,
             createdAt: createdAt,
+            creditLimit: creditLimit,
+            lender: lender,
+            emiAmount: emiAmount,
+            dueDay: dueDay,
+            instalmentsLeft: instalmentsLeft,
+            statementDay: statementDay,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -15161,6 +15520,12 @@ class $$LiabilitiesTableTableManager extends RootTableManager<
             required Decimal aprPct,
             Value<int?> termMonths = const Value.absent(),
             required int createdAt,
+            Value<Decimal?> creditLimit = const Value.absent(),
+            Value<String?> lender = const Value.absent(),
+            Value<Decimal?> emiAmount = const Value.absent(),
+            Value<int?> dueDay = const Value.absent(),
+            Value<int?> instalmentsLeft = const Value.absent(),
+            Value<int?> statementDay = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               LiabilitiesCompanion.insert(
@@ -15172,6 +15537,12 @@ class $$LiabilitiesTableTableManager extends RootTableManager<
             aprPct: aprPct,
             termMonths: termMonths,
             createdAt: createdAt,
+            creditLimit: creditLimit,
+            lender: lender,
+            emiAmount: emiAmount,
+            dueDay: dueDay,
+            instalmentsLeft: instalmentsLeft,
+            statementDay: statementDay,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

@@ -14,6 +14,9 @@ const CATEGORY_HINTS: { re: RegExp; category: string }[] = [
   // (e.g. "RELIANCE DIV") is not captured by a retail rule.
   { re: /\bdiv(idend)?\b|\bint\.?\s?(cr|credit)\b|interest credit|\bipo refund\b|buyback|\bbonus\b/i, category: 'Investment' },
   { re: /salary|payroll|stipend|wages|neft.*sal/i, category: 'Salary' },
+  // Pay-later instalments, before Shopping: a "Snapmint · Amazon" line is the
+  // loan being repaid, not a new purchase.
+  { re: /snapmint|\baxio\b|\bsimpl\b|lazypay|zestmoney|pay ?later|\bbnpl\b/i, category: 'EMI' },
   { re: /swiggy|zomato|restaurant|cafe|coffee|pizza|dominos|mcdonald|food|bakery|hotel/i, category: 'Food' },
   { re: /uber|ola|rapido|irctc|petrol|fuel|hpcl|iocl|bpcl|metro|toll|fastag|parking/i, category: 'Transport' },
   { re: /rent|lease|landlord|maintenance charge/i, category: 'Rent' },

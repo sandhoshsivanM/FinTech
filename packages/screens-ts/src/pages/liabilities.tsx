@@ -1,13 +1,20 @@
 'use client';
 import { useState, useMemo } from 'react';
-import { CreditCard, Landmark, Trash2, Plus, AlertTriangle, Pencil } from 'lucide-react';
+import { CreditCard, Landmark, Trash2, Plus, AlertTriangle, Pencil, ShoppingBag } from 'lucide-react';
 import { Hint } from '@khazana/ui/Hint';
 import type { TermKey } from '@khazana/ui/glossary';
 import { useApp, uid } from '@khazana/screens/store';
 import { D, ZERO } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
-import { STORE, type LiabilityKind } from '@khazana/domain/types';
-import { emi, simulatePayoff, type PayoffStrategy } from '@khazana/domain/finance';
+import { STORE, type Liability, type LiabilityKind } from '@khazana/domain/types';
+import {
+  coveredByRecurring, isInstalment, liabilityDues, monthlyPayment, newLoanImpact,
+} from '@khazana/domain/liabilityDues';
+import { savingsDrawdown } from '@khazana/domain/savingsGuard';
+import { useNow } from '@khazana/screens/lib/useNow';
+import { formatDate } from '@khazana/screens/lib/dateFormat';
+import { CardTitle } from '@khazana/ui/Hint';
+import { simulatePayoff, type PayoffStrategy } from '@khazana/domain/finance';
 import {
   PageIntro, GlassCard, SectionHeader, EmptyState,
   Button, Field, Input, Select, Segmented, ProgressBar,
@@ -15,17 +22,29 @@ import {
 import { useConfirm } from '@khazana/screens/components/Confirm';
 
 // ---- Kind badge ----
+const KIND_ICON = { credit_card: CreditCard, loan: Landmark, bnpl: ShoppingBag } as const;
+const KIND_LABEL: Record<LiabilityKind, string> = { credit_card: 'Credit Card', loan: 'Loan', bnpl: 'Pay later' };
+
 function KindBadge({ kind }: { kind: LiabilityKind }) {
   const isCc = kind === 'credit_card';
+  const Icon = KIND_ICON[kind] ?? Landmark;
   return (
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full fs-11 font-semibold ${isCc ? 'bg-violet/12 text-violet' : 'bg-accent/12 text-accent'}`}
     >
-      {isCc ? <CreditCard size={10} /> : <Landmark size={10} />}
-      {isCc ? 'Credit Card' : 'Loan'}
+      <Icon size={10} />
+      {KIND_LABEL[kind] ?? 'Loan'}
     </span>
   );
 }
+
+const DAY_MS = 86_400_000;
+
+/** Whole number in 1..max from a form field, or undefined. */
+const intIn = (raw: string, max: number) => {
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 1 && n <= max ? n : undefined;
+};
 
 // ---- Format months as "Xy Ym" ----
 function formatMonths(m: number): string {
@@ -41,6 +60,7 @@ function formatMonths(m: number): string {
 const KIND_OPTIONS: { value: LiabilityKind; label: string }[] = [
   { value: 'credit_card', label: 'Credit Card' },
   { value: 'loan', label: 'Loan' },
+  { value: 'bnpl', label: 'Pay later' },
 ];
 
 const STRATEGY_OPTIONS: { value: PayoffStrategy; label: string }[] = [
@@ -65,6 +85,10 @@ function SummaryTile({ label, value, sub, accent, term }: {
 
 export default function LiabilitiesPage() {
   const liabilities = useApp((s) => s.liabilities);
+  const txns = useApp((s) => s.txns);
+  const recurring = useApp((s) => s.recurring);
+  const goals = useApp((s) => s.goals);
+  const now = useNow(60_000);
   const ghost = useApp((s) => s.ghost);
   const vaultId = useApp((s) => s.vaultId);
   const put = useApp((s) => s.put);
@@ -89,6 +113,11 @@ export default function LiabilitiesPage() {
   const [addApr, setAddApr] = useState('');
   const [addTermMonths, setAddTermMonths] = useState('');
   const [addCreditLimit, setAddCreditLimit] = useState('');
+  const [addLender, setAddLender] = useState('');
+  const [addEmi, setAddEmi] = useState('');
+  const [addDueDay, setAddDueDay] = useState('');
+  const [addLeft, setAddLeft] = useState('');
+  const [addStatementDay, setAddStatementDay] = useState('');
 
   function resetForm() {
     setAddName('');
@@ -97,6 +126,11 @@ export default function LiabilitiesPage() {
     setAddApr('');
     setAddTermMonths('');
     setAddCreditLimit('');
+    setAddLender('');
+    setAddEmi('');
+    setAddDueDay('');
+    setAddLeft('');
+    setAddStatementDay('');
     setEditingId(null);
     setShowAdd(false);
   }
@@ -111,47 +145,87 @@ export default function LiabilitiesPage() {
     setAddApr(D(l.aprPct).toString());
     setAddTermMonths(l.termMonths ? String(l.termMonths) : '');
     setAddCreditLimit(l.creditLimit ? D(l.creditLimit).toString() : '');
+    setAddLender(l.lender ?? '');
+    setAddEmi(l.emiAmount ? D(l.emiAmount).toString() : '');
+    setAddDueDay(l.dueDay ? String(l.dueDay) : '');
+    setAddLeft(l.instalmentsLeft != null ? String(l.instalmentsLeft) : '');
+    setAddStatementDay(l.statementDay ? String(l.statementDay) : '');
     setShowAdd(true);
   }
 
-  async function handleSaveLiability() {
+  /**
+   * The form as a Liability, or null while it is not a valid one. Shared by
+   * save and by the cost panel, so the panel always describes what Save writes.
+   * An empty APR is 0: most pay-later loans charge no interest.
+   */
+  function draftFromForm(): Liability | null {
     const principal = parseFloat(addPrincipal);
-    const aprPct = parseFloat(addApr);
-    if (!addName.trim() || isNaN(principal) || principal <= 0 || isNaN(aprPct) || aprPct < 0) return;
-
-    const termMonths = addKind === 'loan' ? parseInt(addTermMonths, 10) : undefined;
+    const aprPct = addApr.trim() === '' ? 0 : parseFloat(addApr);
+    if (!addName.trim() || isNaN(principal) || principal <= 0 || isNaN(aprPct) || aprPct < 0) return null;
+    const instalment = addKind !== 'credit_card';
+    const termMonths = addKind === 'loan' ? intIn(addTermMonths, 600) : undefined;
     const creditLimit = addKind === 'credit_card' && addCreditLimit ? parseFloat(addCreditLimit) : undefined;
-
-    await put(STORE.liability, {
-      id: editingId ?? uid(),
+    const emiAmount = instalment && addEmi ? parseFloat(addEmi) : undefined;
+    const left = instalment && addLeft.trim() !== '' ? parseInt(addLeft, 10) : undefined;
+    return {
+      id: editingId ?? 'draft',
       vaultId,
       name: addName.trim(),
       kind: addKind,
       principal: D(principal).toString(),
       aprPct: D(aprPct).toString(),
-      termMonths: termMonths && !isNaN(termMonths) ? termMonths : undefined,
+      termMonths,
       creditLimit: creditLimit && !isNaN(creditLimit) ? D(creditLimit).toString() : undefined,
-    });
+      lender: instalment && addLender.trim() ? addLender.trim() : undefined,
+      emiAmount: emiAmount && emiAmount > 0 ? D(emiAmount).toString() : undefined,
+      dueDay: intIn(addDueDay, 31),
+      instalmentsLeft: left != null && Number.isFinite(left) && left >= 0 ? left : undefined,
+      statementDay: addKind === 'credit_card' ? intIn(addStatementDay, 31) : undefined,
+    };
+  }
 
+  async function handleSaveLiability() {
+    const draft = draftFromForm();
+    if (!draft) return;
+    await put(STORE.liability, { ...draft, id: editingId ?? uid() });
     resetForm();
   }
+
+  // What a new or edited loan does to the month, shown before it is saved.
+  const impact = useMemo(() => {
+    if (!showAdd || addKind === 'credit_card' || !now) return null;
+    const draft = draftFromForm();
+    if (!draft) return null;
+    const others = liabilities.filter((l) => l.id !== draft.id);
+    const before = savingsDrawdown(txns, recurring, goals, now, others);
+    const after = savingsDrawdown(txns, recurring, goals, now, [...others, draft]);
+    const covering = coveredByRecurring(draft, recurring)
+      ? recurring.find((r) => r.type === 'expense' && coveredByRecurring(draft, [r]))
+      : undefined;
+    return { ...newLoanImpact(liabilities, draft), before, after, covering };
+    // draftFromForm reads only the form fields listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAdd, addKind, addName, addPrincipal, addApr, addTermMonths, addEmi, addLeft, addDueDay, addLender,
+    editingId, liabilities, txns, recurring, goals, now]);
 
   // Portfolio-level debt metrics
   const m = useMemo(() => {
     const totalDebt = liabilities.reduce((s, l) => s.plus(D(l.principal)), ZERO);
-    const loans = liabilities.filter((l) => l.kind === 'loan');
+    const loans = liabilities.filter(isInstalment);
     const cards = liabilities.filter((l) => l.kind === 'credit_card');
-    const monthlyObligation = loans.reduce(
-      (s, l) => (l.termMonths && l.termMonths > 0 ? s.plus(emi(D(l.principal), D(l.aprPct), l.termMonths)) : s),
-      ZERO,
-    );
+    const monthlyObligation = loans.reduce((s, l) => s.plus(monthlyPayment(l)), ZERO);
+    const payLater = liabilities.filter((l) => l.kind === 'bnpl' && D(l.principal).gt(0));
+    const payLaterTotal = payLater.reduce((s, l) => s.plus(D(l.principal)), ZERO);
     const ccBalance = cards.reduce((s, l) => s.plus(D(l.principal)), ZERO);
     const ccLimit = cards.reduce((s, l) => s.plus(D(l.creditLimit ?? '0')), ZERO);
     const utilPct = ccLimit.gt(0) ? Math.round(ccBalance.div(ccLimit).times(100).toNumber()) : null;
     const wAvgApr = totalDebt.gt(0)
       ? liabilities.reduce((s, l) => s + D(l.principal).times(D(l.aprPct)).toNumber(), 0) / totalDebt.toNumber()
       : 0;
-    return { totalDebt, monthlyObligation, utilPct, wAvgApr, loans: loans.length, cards: cards.length };
+    return {
+      totalDebt, monthlyObligation, utilPct, wAvgApr, loans: loans.length, cards: cards.length,
+      payLater: payLater.length, payLaterTotal,
+    };
   }, [liabilities]);
   const totalDebt = m.totalDebt;
 
@@ -177,12 +251,22 @@ export default function LiabilitiesPage() {
         }
       />
 
+      {m.payLater > 0 && (
+        <div className="flex items-center gap-2">
+          <span data-testid="pay-later-open" className="chip tnum">
+            <ShoppingBag size={13} className="mr-1" />
+            Pay-later open · {m.payLater} · {mask(fmt.money(m.payLaterTotal))}
+          </span>
+          <Hint term="liabilities.bnpl" className="shrink-0" />
+        </div>
+      )}
+
       {/* Debt summary strip */}
       {liabilities.length > 0 && (
         <GlassCard className="p-0 overflow-hidden">
           <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-[var(--line)]">
             <SummaryTile label="Total outstanding" value={mask(fmt.money(m.totalDebt))} accent="var(--expense)" sub={`${m.loans} loan${m.loans !== 1 ? 's' : ''} · ${m.cards} card${m.cards !== 1 ? 's' : ''}`} />
-            <SummaryTile label="Monthly obligation" value={mask(fmt.money(m.monthlyObligation))} sub="Loan EMIs per month" />
+            <SummaryTile label="Monthly obligation" value={mask(fmt.money(m.monthlyObligation))} sub="Loan and pay-later EMIs" />
             <SummaryTile label="Credit utilization" term="utilisation" value={m.utilPct == null ? '—' : `${m.utilPct}%`} accent={m.utilPct != null && m.utilPct > 70 ? 'var(--expense)' : m.utilPct != null && m.utilPct >= 30 ? 'var(--warn)' : 'var(--income)'} sub="Across credit cards" />
             <SummaryTile label="Avg interest rate" term="weightedApr" value={`${m.wAvgApr.toFixed(1)}%`} sub="Balance-weighted APR" />
           </div>
@@ -209,10 +293,9 @@ export default function LiabilitiesPage() {
             const principal = D(l.principal);
             const aprPct = D(l.aprPct);
 
-            const monthlyEmi =
-              l.kind === 'loan' && l.termMonths && l.termMonths > 0
-                ? emi(principal, aprPct, l.termMonths)
-                : null;
+            const pay = isInstalment(l) ? monthlyPayment(l) : null;
+            const monthlyEmi = pay && pay.gt(0) ? pay : null;
+            const next = now ? liabilityDues([l], now, now + 62 * DAY_MS)[0] : undefined;
 
             const utilizationFraction =
               l.kind === 'credit_card' && l.creditLimit
@@ -234,10 +317,10 @@ export default function LiabilitiesPage() {
                         color: 'var(--data-blue)',
                       }}
                     >
-                      {l.kind === 'credit_card' ? <CreditCard size={17} /> : <Landmark size={17} />}
+                      {(() => { const I = KIND_ICON[l.kind] ?? Landmark; return <I size={17} />; })()}
                     </span>
                     <div>
-                      <div className="font-semibold text-sm">{l.name}</div>
+                      <div className="font-semibold text-sm">{l.name}{l.lender && l.lender !== l.name ? <span className="text-muted font-normal"> · {l.lender}</span> : null}</div>
                       <KindBadge kind={l.kind} />
                     </div>
                   </div>
@@ -295,10 +378,19 @@ export default function LiabilitiesPage() {
                 )}
 
                 {/* Loan EMI */}
-                {l.kind === 'loan' && monthlyEmi && (
+                {monthlyEmi && (
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted">Monthly EMI</span>
                     <span className="font-semibold tnum">{mask(fmt.money(monthlyEmi))}</span>
+                  </div>
+                )}
+
+                {/* When the next payment falls due */}
+                {next && (
+                  <div data-testid="liability-next" className="fs-12 text-ink-soft tnum">
+                    {l.kind === 'credit_card'
+                      ? <>Pay {mask(fmt.money(next.amount))} in full by {formatDate(next.dueAt)}</>
+                      : <>Next: {mask(fmt.money(next.amount))} on {formatDate(next.dueAt)}{l.instalmentsLeft != null ? ` · ${l.instalmentsLeft} left` : ''}</>}
                   </div>
                 )}
 
@@ -342,7 +434,7 @@ export default function LiabilitiesPage() {
                   onChange={(e) => setAddPrincipal(e.target.value)}
                 />
               </Field>
-              <Field label="APR (%)" hint="Annual percentage rate">
+              <Field label="APR (%)" hint={addKind === 'bnpl' ? 'Leave blank if interest-free' : 'Annual percentage rate'}>
                 <Input
                   type="number"
                   min="0"
@@ -365,6 +457,32 @@ export default function LiabilitiesPage() {
                 />
               </Field>
             )}
+            {addKind !== 'credit_card' && (
+              <div className="grid sm:grid-cols-2 gap-4">
+                <Field label="Lender" hint="Optional">
+                  <Input type="text" placeholder="e.g. Snapmint" value={addLender} onChange={(e) => setAddLender(e.target.value)} />
+                </Field>
+                <Field label="EMI" hint="Optional — worked out if blank">
+                  <Input type="number" min="0" step="1" placeholder="e.g. 1167" value={addEmi} onChange={(e) => setAddEmi(e.target.value)} />
+                </Field>
+                <Field label="Instalments left" hint="Counting the next one">
+                  <Input type="number" min="0" step="1" placeholder="e.g. 2" value={addLeft} onChange={(e) => setAddLeft(e.target.value)} />
+                </Field>
+                <Field label="Due day" hint="Day of the month, 1–31">
+                  <Input type="number" min="1" max="31" step="1" placeholder="e.g. 5" value={addDueDay} onChange={(e) => setAddDueDay(e.target.value)} />
+                </Field>
+              </div>
+            )}
+            {addKind === 'credit_card' && (
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Statement day" hint="Optional, 1–31">
+                  <Input type="number" min="1" max="31" step="1" placeholder="e.g. 18" value={addStatementDay} onChange={(e) => setAddStatementDay(e.target.value)} />
+                </Field>
+                <Field label="Due day" hint="Pay in full by, 1–31">
+                  <Input type="number" min="1" max="31" step="1" placeholder="e.g. 5" value={addDueDay} onChange={(e) => setAddDueDay(e.target.value)} />
+                </Field>
+              </div>
+            )}
             {addKind === 'credit_card' && (
               <Field label="Credit Limit" hint="Optional">
                 <Input
@@ -377,10 +495,39 @@ export default function LiabilitiesPage() {
                 />
               </Field>
             )}
+            {impact && impact.monthly.gt(0) && (
+              <div
+                data-testid="loan-impact"
+                data-turns={impact.before.status === 'ok' && impact.after.status !== 'ok' ? 'drawing' : 'ok'}
+                className="rounded-[var(--radius-panel)] bg-[var(--fill)] p-4 space-y-2 fs-13"
+              >
+                <CardTitle info="liabilities.impact" className="fs-13 font-semibold">What this costs you</CardTitle>
+                <p className="tnum">
+                  {mask(fmt.money(impact.monthly))} a month{impact.months ? ` for ${impact.months} month${impact.months === 1 ? '' : 's'}` : ''}
+                  {impact.extraCost != null && (impact.extraCost.gt(0)
+                    ? <> · costs {mask(fmt.money(impact.extraCost))} more than the price</>
+                    : <> · no extra cost</>)}
+                </p>
+                <p className="tnum text-ink-soft">
+                  EMIs a month: {mask(fmt.money(impact.emisBefore))} → {mask(fmt.money(impact.emisAfter))}
+                </p>
+                {impact.before.status === 'ok' && impact.after.status !== 'ok' && (
+                  <p className="flex items-start gap-2 text-warn font-medium">
+                    <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                    This would push this month into your savings.
+                  </p>
+                )}
+                {impact.covering && (
+                  <p className="text-muted">
+                    Your recurring “{impact.covering.merchant}” already covers this, so it is not counted twice.
+                  </p>
+                )}
+              </div>
+            )}
             <div className="flex gap-3">
               <Button
                 variant="primary"
-                disabled={!addName.trim() || !addPrincipal || !addApr}
+                disabled={!addName.trim() || !addPrincipal}
                 onClick={handleSaveLiability}
               >
                 <Plus size={15} /> {editingId ? 'Update' : 'Save'}

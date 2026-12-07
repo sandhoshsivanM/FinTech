@@ -12,7 +12,7 @@ void main() {
   });
 
   test('carries the full web section set and glossary', () {
-    expect(kWebSectionHelp.length, 104);
+    expect(kWebSectionHelp.length, 106);
     expect(kGlossary.length, 37);
   });
 
