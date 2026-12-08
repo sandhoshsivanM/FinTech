@@ -15,7 +15,7 @@ import { page, frame, lockup, pills, TAGLINE, SITE } from './templates/kit.mjs';
 
 const OUT = resolve(import.meta.dirname, 'output');
 const BUILD = resolve(OUT, '.build');
-const SCALE = 2;
+const SCALE = Number(process.env.KIT_SCALE ?? 2);
 const SCREEN_RATIO = 900 / 1440;
 const BAR = 34;
 /** Frame height that shows a full 1440×900 screen at width w. */
@@ -155,7 +155,7 @@ function slide(s, i, theme) {
         <div class="sub" style="font-size:30px">${SUB}</div>
       </div>
       ${frame({ name: 'dashboard', theme: 'dark', split: true, route: '/dashboard', x: 80, y: 760, w: fw, h: fh(fw), z: 2, ...dash(fw) })}
-      <div style="position:absolute;right:80px;bottom:56px;font-size:20px;font-weight:600;color:var(--muted);z-index:10">Swipe →</div>` });
+      <div style="position:absolute;right:80px;bottom:56px;font-size:20px;font-weight:600;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:10px 20px;border-radius:999px;box-shadow:0 8px 24px -8px rgba(0,0,0,.35);z-index:60">Swipe →</div>` });
   }
   if (s.kind === 'close') {
     const card = (t, d) => `<div style="padding:34px 36px;border-radius:22px;border:1px solid var(--line);background:var(--pill);backdrop-filter:blur(10px)">

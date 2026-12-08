@@ -179,3 +179,24 @@ export const TINY = [
     screen: { name: 'dashboard', theme: 'light', corners: [[50, 34], [80, 34], [80, 86], [50, 86]] },
   }),
 ];
+
+// Series 7: "Tiny world on your phone" campaign (Pria + Tamzid references).
+// Prompts in concepts-campaign.md. Photos go in heroes/41.png … 50.png; run
+// `node posters/find-screen.mjs 41 …` once a photo is in so the real screen
+// lands on the phone. `*word*` is the gold serif accent.
+const c = (id, name, headline, sub, text = {}) => ({
+  id, headline, sub, text,
+  screen: CORNERS[id] ? { name, theme: 'light', corners: CORNERS[id].q ?? CORNERS[id], light: CORNERS[id].light, mask: true } : null,
+});
+export const CAMPAIGN = [
+  c('41', 'transactions', 'Caught *every*\nspend.', 'Bank SMS turn into entries on their own.'),
+  c('42', 'budget', 'Make it to\n*the 30th.*', 'Budgets that warn you before the month runs out.'),
+  c('43', 'safety-net', '*Fall-proof*\nyour month.', 'See how many months you could last.'),
+  c('44', 'sips', 'Small drops.\n*Big pot.*', 'Every SIP, tracked to the date.'),
+  c('45', 'dashboard', 'Fair shares\n*only.*', 'Split any bill to the last rupee.'),
+  c('46', 'score', 'Check-up\n*done.*', 'One score for your money, and why.'),
+  c('47', 'import', 'Statements?\n*Slide right in.*', 'Import a PDF or CSV in one go.'),
+  c('48', 'dashboard', 'Your money\n*stays home.*', 'Encrypted on your phone. No server.'),
+  c('49', 'recurring', 'Snip\n*the renewals.*', 'See every repeat payment before it hits.'),
+  c('50', 'dashboard', 'Know your\n*number.*', 'Everything you own and owe, on one screen.'),
+];

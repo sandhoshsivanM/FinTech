@@ -83,7 +83,7 @@ export function poster(p, c, format = 'post') {
 ${font(300, 'Light')}${font(400, 'Regular')}${font(500, 'Medium')}${font(600, 'SemiBold')}${TY.head ? TY.faces : ''}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${w}px;height:${h}px;overflow:hidden;background:${T.canvas}}
-body{font-family:Anek,system-ui,sans-serif;color:${p.ink ?? T.ink};position:relative;-webkit-font-smoothing:antialiased}
+body{font-family:${TY.head ? TY.body : 'Anek'},system-ui,sans-serif;color:${p.ink ?? T.ink};position:relative;-webkit-font-smoothing:antialiased}
 .fill{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(50px) brightness(.7)}
 .hero{position:absolute;object-fit:cover}
 .fade{-webkit-mask-image:linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent)}
@@ -104,7 +104,7 @@ ${sfx ? sfx.css : ''}
 .top span:nth-child(3){font-weight:600;font-style:italic}
 .top .mark{margin-left:auto;display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;font-size:17px}
 .top .mark img{width:38px;height:38px}
-.hl{position:absolute;font-weight:${p.weight ?? 300};font-size:${p.size ?? 66}px;letter-spacing:-.035em;font-family:${TY.head ?? 'Anek'};${TY.headVar ?? ''};line-height:1;white-space:nowrap;
+.hl{position:absolute;font-weight:${Math.max(p.weight ?? 300, TY.minWeight ?? 0)};font-size:${p.size ?? 66}px;letter-spacing:-.035em;font-family:${TY.head ?? 'Anek'};${TY.headVar ?? ''};line-height:1;white-space:nowrap;
   text-shadow:0 2px 24px rgba(0,0,0,.55)}
 ${p.flat ? '.hl,.sub,.top,.foot{text-shadow:none!important}.foot span{color:inherit!important;opacity:.75}' : ''}
 .hl em{font-style:${TY.accentItalic ? 'italic' : 'normal'};color:${p.accent ?? T.gold}}

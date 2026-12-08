@@ -37,8 +37,10 @@ const TOKENS = {
   },
 };
 
-const FONT = (w, f) =>
-  `@font-face{font-family:Inter;font-weight:${w};src:url(${url(`assets/fonts/Inter-${f}.ttf`)});}`;
+// Newsreader headlines + IBM Plex Sans body (both OFL variable fonts in assets/fonts).
+// Chosen 2026-11-26: Inter read as the default "AI" font.
+const FONTS = `@font-face{font-family:Plex;font-weight:100 700;font-stretch:85% 100%;src:url(${url('assets/fonts/IBMPlexSans.ttf')});}`
+  + `@font-face{font-family:Newsreader;font-weight:200 800;src:url(${url('assets/fonts/Newsreader.ttf')});}`;
 
 const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.09 0"/></filter><rect width="200" height="200" filter="url(#n)"/></svg>',
@@ -48,12 +50,12 @@ const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
 export function page({ w, h, theme, body, css = '' }) {
   const t = TOKENS[theme];
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-${FONT(400, 'Regular')}${FONT(500, 'Medium')}${FONT(600, 'SemiBold')}${FONT(700, 'Bold')}
+${FONTS}
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:${t.bg};--ink:${t.ink};--muted:${t.muted};--accent:${t.accent};--gold:${t.gold};
   --line:${t.line};--pill:${t.pill};}
 html,body{width:${w}px;height:${h}px;overflow:hidden}
-body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);position:relative;
+body{font-family:Plex,system-ui,sans-serif;color:var(--ink);background:var(--bg);position:relative;
   -webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
 .bg{position:absolute;inset:0;pointer-events:none;
   background:
@@ -67,8 +69,8 @@ body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg
 .lockup img{width:1.9em;height:1.9em;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
 .lockup span{font-weight:700;letter-spacing:.24em;text-transform:uppercase}
 .eyebrow{font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-.h{font-weight:700;letter-spacing:-.035em;line-height:1.02}
-.h em{font-style:normal;color:var(--accent)}
+.h{font-family:Newsreader,serif;font-weight:500;letter-spacing:-.02em;line-height:1.02;font-variation-settings:'opsz' 72}
+.h em{font-style:italic;color:var(--accent)}
 .sub{color:var(--muted);line-height:1.45;font-weight:500;text-wrap:pretty}
 .h{text-wrap:balance}
 .pills{display:flex;flex-wrap:wrap;gap:.5em}
@@ -107,8 +109,18 @@ export function frame({ name, theme = 'light', split = false, x, y, w, h, route 
       </div>
       <div class="shot" style="height:${shotH}px">${img('dark')}</div>
     </div>` : '';
-  return `<div class="frame" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${z};
-      box-shadow:${TOKENS[theme].shadow};transform:${transform};transform-origin:center;${extra}">
+  // Chrome rasterizes a perspective-tilted layer at a low fixed scale, which
+  // smears the screenshot text. Lay the frame out K times larger (zoom) and
+  // shrink it back inside the transform so it is rasterized at K×.
+  const K = transform.includes('perspective') ? 3 : 1;
+  const place = K === 1
+    ? `left:${x}px;top:${y}px`
+    : `zoom:${K};left:${(x + w / 2 - (w * K) / 2) / K}px;top:${(y + h / 2 - (h * K) / 2) / K}px`;
+  // zoom also scales the perspective distance, so divide it back to keep the tilt.
+  const tf = K === 1 ? transform
+    : `${transform.replace(/perspective\(([\d.]+)px\)/, (_, d) => `perspective(${d / K}px)`)} scale(${1 / K})`;
+  return `<div class="frame" style="${place};width:${w}px;height:${h}px;z-index:${z};
+      box-shadow:${TOKENS[theme].shadow};transform:${tf};transform-origin:center;${extra}">
     <div class="bar" style="background:${t.chrome}">
       <b style="background:#FF5F57"></b><b style="background:#FEBC2E"></b><b style="background:#28C840"></b>
       <div class="url" style="background:${chromeTheme === 'dark' ? 'rgba(255,255,255,.06)' : '#fff'};color:${t.chromeInk}">🔒 ${SITE}${route}</div>
