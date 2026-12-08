@@ -17,7 +17,7 @@ const run = (args) => {
 };
 
 const [input, output] = process.argv.slice(2);
-const TARGET = 'I=-14:TP=-1:LRA=11';
+const TARGET = 'I=-14:TP=-1.5:LRA=11'; // TP -1.5 leaves room: linear loudnorm overshoots by ~0.05 dB
 
 // Pass 1: measure.
 const log = run(['-i', input, '-af', `loudnorm=${TARGET}:print_format=json`, '-vn', '-f', 'null', '-']);

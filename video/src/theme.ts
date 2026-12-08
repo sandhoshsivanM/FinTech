@@ -17,6 +17,12 @@ export const C = {
   income: '#34C759',
   expense: '#FF4F9A',
   peach: '#ED9861',
+  // The brand mark (public/brand/khazana-mark-dark.svg) and the app's brand plate.
+  emerald: '#2E7A5E',
+  emeraldDeep: '#1F5C46',
+  plate: '#0D3D2B',
+  markGold: '#EBCB7C',
+  markGoldDeep: '#CFA552',
 };
 
 export const FONT = "'Anek Latin', system-ui, sans-serif";

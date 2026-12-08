@@ -7,6 +7,7 @@ import { Debug } from './film3d/Debug';
 import { Cascade, CASCADE_FRAMES } from './film3d/Cascade';
 import { BlenderCut, BLENDER_FRAMES } from './film3d/BlenderCut';
 import { Explainer, EXPLAINER_FRAMES } from './film3d/Explainer';
+import { Showcase, SHOWCASE_FRAMES } from './film3d/Showcase';
 
 // The launch film is laid out at 1920x1080 / 1080x1920; render with --scale=2 for 4K.
 export const Root: React.FC = () => (
@@ -20,6 +21,8 @@ export const Root: React.FC = () => (
     <Composition id="BlenderShort" component={BlenderCut} durationInFrames={BLENDER_FRAMES} fps={FILM_FPS} width={1080} height={1920} />
     <Composition id="CascadeShort" component={Cascade} durationInFrames={CASCADE_FRAMES} fps={FILM_FPS} width={1080} height={1920} />
     <Composition id="CascadeWide" component={Cascade} durationInFrames={CASCADE_FRAMES} fps={FILM_FPS} width={1920} height={1080} />
+    <Composition id="ShowcaseReel" component={Showcase} durationInFrames={SHOWCASE_FRAMES} fps={FILM_FPS} width={1080} height={1920} />
+    <Composition id="ShowcaseWide" component={Showcase} durationInFrames={SHOWCASE_FRAMES} fps={FILM_FPS} width={1920} height={1080} />
     <Composition id="Proof3D" component={Proof} durationInFrames={PROOF_FRAMES} fps={FILM_FPS} width={1920} height={1080} />
   </>
 );

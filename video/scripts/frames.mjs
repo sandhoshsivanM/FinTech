@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FFDIR = `${ROOT}/node_modules/@remotion/compositor-darwin-arm64`;
-const clips = (await readdir(`${ROOT}/public/flows`)).filter((f) => f.startsWith('phone-') && f.endsWith('.mp4'));
+const clips = (await readdir(`${ROOT}/public/flows`)).filter((f) => (f.startsWith('phone-') || f === 'desk-board.mp4') && f.endsWith('.mp4'));
 for (const clip of clips) {
   const out = `${ROOT}/public/frames/${clip.replace('.mp4', '')}`;
   await rm(out, { recursive: true, force: true });
