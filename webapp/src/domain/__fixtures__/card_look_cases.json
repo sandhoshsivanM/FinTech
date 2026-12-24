@@ -1,0 +1,135 @@
+{
+  "_comment": [
+    "Shared cases for packages/domain-ts/src/cardLook.ts and",
+    "packages/khazana_domain/lib/services/card_look.dart. Copied byte for byte to",
+    "webapp/src/domain/__fixtures__/card_look_cases.json; both suites check the copy."
+  ],
+  "resolve": [
+    {
+      "name": "no choice: the bank comes from the name, in its colour",
+      "kind": "bank",
+      "account": "HDFC Salary",
+      "look": {},
+      "expect": {
+        "bank": "hdfc",
+        "art": "guilloche",
+        "tintA": "#002C53"
+      }
+    },
+    {
+      "name": "a chosen bank wins over the name",
+      "kind": "bank",
+      "account": "Salary account",
+      "look": {
+        "bank": "sbi"
+      },
+      "expect": {
+        "bank": "sbi",
+        "art": "guilloche",
+        "tintA": "#142559"
+      }
+    },
+    {
+      "name": "no bank, even though the name says HDFC",
+      "kind": "bank",
+      "account": "HDFC Salary",
+      "look": {
+        "bank": "none"
+      },
+      "expect": {
+        "bank": null,
+        "art": "guilloche",
+        "tintA": "#1F5C46"
+      }
+    },
+    {
+      "name": "cash is nobody's bank, whatever its name says",
+      "kind": "cash",
+      "account": "SBI cash box",
+      "look": {},
+      "expect": {
+        "bank": null,
+        "art": "note",
+        "tintA": "#1F5C46"
+      }
+    },
+    {
+      "name": "cash can still be given a bank by hand",
+      "kind": "cash",
+      "account": "Wallet",
+      "look": {
+        "bank": "icici"
+      },
+      "expect": {
+        "bank": "icici",
+        "art": "note",
+        "tintA": "#1F5C46"
+      }
+    },
+    {
+      "name": "a chosen design and colour",
+      "kind": "credit_card",
+      "account": "HDFC Millennia",
+      "look": {
+        "art": "kolam",
+        "tint": "plum"
+      },
+      "expect": {
+        "bank": "hdfc",
+        "art": "kolam",
+        "tintA": "#5A2A55"
+      }
+    },
+    {
+      "name": "a credit card with no bank: brushed metal, graphite",
+      "kind": "credit_card",
+      "account": "My card",
+      "look": {},
+      "expect": {
+        "bank": null,
+        "art": "metal",
+        "tintA": "#3A3C42"
+      }
+    }
+  ],
+  "parse": [
+    {
+      "name": "known values are kept, unknown ones dropped",
+      "raw": "{\"a1\":{\"bank\":\"hdfc\",\"art\":\"metal\",\"tint\":\"teal\"},\"a2\":{\"bank\":\"citi\",\"art\":\"neon\",\"tint\":\"red\"},\"a3\":{\"bank\":\"none\"}}",
+      "expect": {
+        "a1": {
+          "bank": "hdfc",
+          "art": "metal",
+          "tint": "teal"
+        },
+        "a3": {
+          "bank": "none"
+        }
+      }
+    },
+    {
+      "name": "not JSON",
+      "raw": "{\"a1\":",
+      "expect": {}
+    },
+    {
+      "name": "an array is not a store",
+      "raw": "[{\"bank\":\"hdfc\"}]",
+      "expect": {}
+    },
+    {
+      "name": "ids that are not ids are dropped",
+      "raw": "{\"../x\":{\"art\":\"metal\"},\"__proto__\":{\"art\":\"metal\"},\"ok-1\":{\"art\":\"aurora\"}}",
+      "expect": {
+        "ok-1": {
+          "art": "aurora"
+        }
+      }
+    },
+    {
+      "name": "nothing stored",
+      "raw": null,
+      "expect": {}
+    }
+  ]
+}

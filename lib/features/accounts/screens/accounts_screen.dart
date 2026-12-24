@@ -18,6 +18,8 @@ import '../../../presentation/glass_card.dart';
 import '../../../presentation/stat_tile.dart';
 import '../../liabilities/providers/liability_providers.dart';
 import '../providers/account_providers.dart';
+import '../../home/home_providers.dart' show WalletKind;
+import '../../home/widgets/card_look_sheet.dart';
 import '../services/ledger_writer.dart';
 
 /// Where the money actually sits: bank accounts, cash and card/loan balances.
@@ -403,6 +405,13 @@ Future<void> _showAccountActions(BuildContext context, WidgetRef ref, Account a)
             onTap: () => Navigator.pop(context, 'edit'),
           ),
           ListTile(
+            key: const Key('card-look'),
+            leading: const Icon(Icons.style_outlined),
+            title: const Text('Card look'),
+            subtitle: const Text('Bank, design and colour of its card'),
+            onTap: () => Navigator.pop(context, 'look'),
+          ),
+          ListTile(
             leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
             title: Text('Delete account', style: TextStyle(color: Theme.of(context).colorScheme.error)),
             onTap: () => Navigator.pop(context, 'delete'),
@@ -413,6 +422,14 @@ Future<void> _showAccountActions(BuildContext context, WidgetRef ref, Account a)
   );
   if (!context.mounted || action == null) return;
   if (action == 'edit') return _showEditAccount(context, ref, a);
+  if (action == 'look') {
+    return showCardLookSheet(
+      context,
+      accountId: a.id,
+      name: a.name,
+      kind: a.subtype == 'cash' ? WalletKind.cash : WalletKind.bank,
+    );
+  }
   await _removeAccount(context, ref, a);
 }
 
