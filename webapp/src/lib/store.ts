@@ -28,6 +28,7 @@ import {
   type WatchItem, type Dividend, type Alert, type FxRate,
 } from '@khazana/domain/types';
 import type { AllocationTargetRecord } from '@khazana/domain/allocation';
+import type { CategoryRule } from '@khazana/domain/types';
 import type { SipInstalment, SipPlan } from '@khazana/domain/sip';
 import { materialize, advance } from '@khazana/domain/recurrence';
 import { postingsForEntry, postingsForTransfer, accountBalances, liquidBalance } from '@khazana/domain/accountLedger';
@@ -395,6 +396,8 @@ interface Data {
   sipPlans: SipPlan[];
   sipInstalments: SipInstalment[];
   allocationTargets: AllocationTargetRecord[];
+  /** Vault-wide, like categories. */
+  categoryRules: CategoryRule[];
 }
 
 /**
@@ -422,7 +425,7 @@ const emptyData: Data = {
   liabilities: [], recurring: [], insurances: [], snapshots: [], importBatches: [], lots: [],
   accounts: [], postings: [], transfers: [], pendingCaptures: [],
   watchlist: [], dividends: [], alerts: [], unreadableRecords: [], attachmentIds: [],
-  fxRates: [], sipPlans: [], sipInstalments: [], allocationTargets: [],
+  fxRates: [], sipPlans: [], sipInstalments: [], allocationTargets: [], categoryRules: [],
 };
 
 interface AppState extends Data {
@@ -1124,6 +1127,8 @@ export const useApp = create<AppState>((set, get) => ({
       sipPlans: sipPlansAll.filter(inProfile).sort((a, b) => a.createdAt - b.createdAt),
       sipInstalments: sipInstalmentsAll.filter(inProfile).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
       allocationTargets: allocTargetsAll.filter(inProfile),
+      // Not profile-filtered: a rule is about merchants, not whose money it is.
+      categoryRules: (await listRecordsShared<CategoryRule>(key, STORE.categoryRule, vaultId, failures)).sort((a, b) => a.createdAt - b.createdAt),
       unreadableRecords: failures,
       attachmentIds: await listRecordIds(STORE.attachment, vaultId),
       // Not profile-filtered: the rupee's value against the dollar does not
@@ -1322,7 +1327,8 @@ export const useApp = create<AppState>((set, get) => ({
     // under another profile is still a duplicate.
     const existing = await listRecords<PendingCapture>(key, STORE.pendingCapture, vaultId);
     const plan = await planCaptures(inputs, {
-      vaultId, now, existing, txns: state.txns, categories: state.categories, newId: uid,
+      vaultId, now, existing, txns: state.txns, categories: state.categories,
+      rules: state.categoryRules, newId: uid,
     });
     const accounts = accountIdSet(state);
     const mutations: Mutation[] = [

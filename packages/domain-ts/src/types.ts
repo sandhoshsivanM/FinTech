@@ -612,6 +612,23 @@ export interface NetWorthSnapshot {
   healthTrackedWeight?: number | null;
 }
 
+/**
+ * "Anything that says Swiggy is Food": a rule the user wrote, applied to new
+ * captures and imports before the learned merchant and the keyword guess.
+ * Vault-wide, like categories. Matching is by whole words on normalised text,
+ * never a user-written regex, so no pattern can hang the app.
+ */
+export interface CategoryRule {
+  id: string;
+  vaultId: string;
+  /** Words to find, e.g. "swiggy" or "amazon prime". */
+  pattern: string;
+  categoryId: string;
+  /** Only for spending or only for income; absent or null means either. */
+  appliesTo?: 'expense' | 'income' | null;
+  createdAt: number;
+}
+
 export const STORE = {
   txn: 'txn',
   category: 'category',
@@ -637,6 +654,7 @@ export const STORE = {
   sipPlan: 'sipPlan',
   sipInstalment: 'sipInstalment',
   allocationTarget: 'allocationTarget',
+  categoryRule: 'categoryRule',
 } as const;
 
 // Entity types that are scoped to the active profile (category & profile are vault-wide).

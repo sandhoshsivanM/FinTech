@@ -8,6 +8,7 @@ import '../../../core/services/notification_sync_service.dart';
 import '../../../core/di/data_providers.dart';
 import 'package:khazana_domain/entities/pending_capture.dart';
 import 'package:khazana_domain/entities/transaction.dart';
+import '../../transactions/providers/category_rule_providers.dart';
 import '../../transactions/providers/transaction_providers.dart';
 import '../services/capture_channel.dart';
 import '../services/capture_pipeline.dart';
@@ -68,6 +69,8 @@ final capturePipelineProvider = Provider<CapturePipeline>((ref) {
     // Read at decision time, so flipping the switch applies to the very next
     // message without rebuilding the pipeline.
     alwaysReview: () => !ref.read(captureAutoPostProvider),
+    ruleFor: (merchant, type) =>
+        ruledCategoryId(ref, merchant: merchant, type: type),
   );
 });
 

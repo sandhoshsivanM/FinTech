@@ -22,6 +22,7 @@ import type {
   RecurringRule, Transfer, Txn, WatchItem,
 } from '@khazana/domain/types';
 import type { AllocationTargetRecord } from '@khazana/domain/allocation';
+import type { CategoryRule } from '@khazana/domain/types';
 import type { SipInstalment, SipPlan } from '@khazana/domain/sip';
 import type { CaptureEdits, CaptureInput, CaptureOutcome } from './lib/capture';
 
@@ -52,6 +53,8 @@ export interface KhazanaData {
   sipInstalments: SipInstalment[];
   /** At most one per profile. */
   allocationTargets: AllocationTargetRecord[];
+  /** Vault-wide, like categories: "Swiggy is Food" whoever spent it. */
+  categoryRules: CategoryRule[];
   /** Vault-wide, not profile-scoped: an exchange rate is a fact about the world. */
   fxRates: FxRate[];
 }

@@ -9,6 +9,7 @@ import 'package:khazana_domain/services/bank_fingerprint.dart';
 import 'package:khazana_domain/services/bank_statement.dart';
 import '../../accounts/providers/account_providers.dart';
 import '../bank_parsers.dart';
+import '../../transactions/providers/category_rule_providers.dart';
 
 const _uuid = Uuid();
 
@@ -49,7 +50,16 @@ class BankImporter {
         t.isDuplicate = true;
         duplicates++;
       } else {
+        // The user's own rules first, then what this merchant was filed
+        // under before.
         t.suggestedCategoryId =
+            await ruledCategoryId(
+              _ref,
+              merchant: t.description,
+              type: t.direction == BankTxnDirection.credit
+                  ? TxnType.income
+                  : TxnType.expense,
+            ) ??
             await aliasRepo.categoryForMerchant(vaultId, t.description);
       }
     }

@@ -89,6 +89,7 @@ describe('encode / decode', () => {
     sipPlan: { id: 'sip', vaultId: 'default', holdingId: 'h', name: 'Flexi Cap', assetType: 'equity_mf', amount: '5000', dayOfMonth: 5, startDate: '2026-01-05', stepUpPct: 10, remind: true, active: true, createdAt: 1 },
     sipInstalment: { id: 'si', vaultId: 'default', sipId: 'sip', dueDate: '2026-11-05', status: 'done', amount: '5000', units: '51.856', nav: '96.42', lotId: null, decidedAt: 1 },
     allocationTarget: { id: 'alloc-p1', vaultId: 'default', targets: { equity: 60, debt: 40 }, tolerance: 2, updatedAt: 1 },
+    categoryRule: { id: 'rule-1', vaultId: 'default', pattern: 'swiggy', categoryId: 'cat-food', appliesTo: null, createdAt: 1 },
   };
 
   test('every synced type round-trips through ciphertext', async () => {

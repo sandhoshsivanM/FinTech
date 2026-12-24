@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 import '../models/tables.dart';
 import 'account_dao.dart';
 import 'budget_dao.dart';
+import 'category_rule_dao.dart';
 import 'category_dao.dart';
 import 'converters.dart';
 import 'fingerprint_dao.dart';
@@ -59,6 +60,7 @@ part 'app_database.g.dart';
     AllocationTargets,
     SipPlans,
     SipInstalments,
+    CategoryRules,
   ],
   daos: [
     TransactionDao,
@@ -78,6 +80,7 @@ part 'app_database.g.dart';
     NotificationDeliveryDao,
     PortfolioDao,
     SipDao,
+    CategoryRuleDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -93,7 +96,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -198,6 +201,15 @@ class AppDatabase extends _$AppDatabase {
                 await _addColumnIfMissing(m, liabilities, c);
               }
             }
+          }
+          // v12: the user's category rules. Additive, and guarded the same way
+          // as v9 so a half-upgraded file does not fail on a second open.
+          if (from < 12) {
+            final exists = await customSelect(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+              variables: [Variable.withString(categoryRules.actualTableName)],
+            ).getSingleOrNull();
+            if (exists == null) await m.createTable(categoryRules);
           }
         },
       );
@@ -446,6 +458,7 @@ class AppDatabase extends _$AppDatabase {
       // model. A privacy promise this app makes in writing, so it is tested:
       // see test/integration/erase_all_data_test.dart.
       // SIP answers point at trades and plans at instruments, so they go first.
+      await delete(categoryRules).go();
       await delete(sipInstalments).go();
       await delete(sipPlans).go();
       await delete(allocationTargets).go();

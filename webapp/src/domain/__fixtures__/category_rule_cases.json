@@ -1,0 +1,313 @@
+{
+  "_comment": [
+    "Shared cases for packages/domain-ts/src/categoryRules.ts and",
+    "packages/khazana_domain/lib/services/category_rules.dart. Copied byte for byte to",
+    "webapp/src/domain/__fixtures__/category_rule_cases.json; both suites check the copy."
+  ],
+  "rules": [
+    {
+      "id": "r-swiggy",
+      "vaultId": "v",
+      "pattern": "Swiggy",
+      "categoryId": "c-food",
+      "appliesTo": null,
+      "createdAt": 1
+    },
+    {
+      "id": "r-amazon",
+      "vaultId": "v",
+      "pattern": "amazon",
+      "categoryId": "c-shop",
+      "appliesTo": null,
+      "createdAt": 1
+    },
+    {
+      "id": "r-prime",
+      "vaultId": "v",
+      "pattern": "Amazon Prime",
+      "categoryId": "c-ent",
+      "appliesTo": null,
+      "createdAt": 5
+    },
+    {
+      "id": "r-ola",
+      "vaultId": "v",
+      "pattern": "ola",
+      "categoryId": "c-travel",
+      "appliesTo": null,
+      "createdAt": 1
+    },
+    {
+      "id": "r-salary",
+      "vaultId": "v",
+      "pattern": "ACME  Corp",
+      "categoryId": "c-salary",
+      "appliesTo": "income",
+      "createdAt": 1
+    },
+    {
+      "id": "r-refund",
+      "vaultId": "v",
+      "pattern": "acme corp",
+      "categoryId": "c-refund",
+      "appliesTo": "expense",
+      "createdAt": 1
+    },
+    {
+      "id": "r-tie-b",
+      "vaultId": "v",
+      "pattern": "uber",
+      "categoryId": "c-travel",
+      "appliesTo": null,
+      "createdAt": 3
+    },
+    {
+      "id": "r-tie-a",
+      "vaultId": "v",
+      "pattern": "UBER!",
+      "categoryId": "c-other",
+      "appliesTo": null,
+      "createdAt": 3
+    },
+    {
+      "id": "r-old",
+      "vaultId": "v",
+      "pattern": "uber",
+      "categoryId": "c-old",
+      "appliesTo": null,
+      "createdAt": 2
+    },
+    {
+      "id": "r-bad",
+      "vaultId": "v",
+      "pattern": "a",
+      "categoryId": "c-x",
+      "appliesTo": null,
+      "createdAt": 1
+    },
+    {
+      "id": "r-cafe",
+      "vaultId": "v",
+      "pattern": "café",
+      "categoryId": "c-food",
+      "appliesTo": null,
+      "createdAt": 1
+    }
+  ],
+  "match": [
+    {
+      "name": "a whole word in the merchant",
+      "merchant": "Swiggy Instamart",
+      "note": null,
+      "type": "expense",
+      "expect": "r-swiggy"
+    },
+    {
+      "name": "case and punctuation do not matter",
+      "merchant": "SWIGGY*ORDER-123",
+      "note": null,
+      "type": "expense",
+      "expect": "r-swiggy"
+    },
+    {
+      "name": "inside another word is no match",
+      "merchant": "Coca Cola",
+      "note": null,
+      "type": "expense",
+      "expect": null
+    },
+    {
+      "name": "a word at the start",
+      "merchant": "Ola Cabs",
+      "note": null,
+      "type": "expense",
+      "expect": "r-ola"
+    },
+    {
+      "name": "the longer pattern is more specific",
+      "merchant": "AMAZON PRIME VIDEO",
+      "note": null,
+      "type": "expense",
+      "expect": "r-prime"
+    },
+    {
+      "name": "the shorter one still matches alone",
+      "merchant": "Amazon.in order",
+      "note": null,
+      "type": "expense",
+      "expect": "r-amazon"
+    },
+    {
+      "name": "the note is read too",
+      "merchant": null,
+      "note": "paid via swiggy",
+      "type": "expense",
+      "expect": "r-swiggy"
+    },
+    {
+      "name": "income-only rule on income",
+      "merchant": "ACME CORP SALARY",
+      "note": null,
+      "type": "income",
+      "expect": "r-salary"
+    },
+    {
+      "name": "expense-only rule on spending",
+      "merchant": "acme corp",
+      "note": null,
+      "type": "expense",
+      "expect": "r-refund"
+    },
+    {
+      "name": "same length: the older rule wins",
+      "merchant": "uber trip",
+      "note": null,
+      "type": "expense",
+      "expect": "r-old"
+    },
+    {
+      "name": "a one-letter pattern is never a rule",
+      "merchant": "a b c",
+      "note": null,
+      "type": "expense",
+      "expect": null
+    },
+    {
+      "name": "letters beyond ASCII",
+      "merchant": "Blue Café",
+      "note": null,
+      "type": "expense",
+      "expect": "r-cafe"
+    },
+    {
+      "name": "nothing to read",
+      "merchant": null,
+      "note": null,
+      "type": "expense",
+      "expect": null
+    },
+    {
+      "name": "an investment matches rules for either type",
+      "merchant": "Swiggy",
+      "note": null,
+      "type": "investment",
+      "expect": "r-swiggy"
+    }
+  ],
+  "tie": {
+    "rules": [
+      {
+        "id": "r-tie-b",
+        "vaultId": "v",
+        "pattern": "uber",
+        "categoryId": "c-travel",
+        "appliesTo": null,
+        "createdAt": 3
+      },
+      {
+        "id": "r-tie-a",
+        "vaultId": "v",
+        "pattern": "UBER!",
+        "categoryId": "c-other",
+        "appliesTo": null,
+        "createdAt": 3
+      }
+    ],
+    "merchant": "Uber",
+    "expect": "r-tie-a"
+  },
+  "normalize": [
+    {
+      "in": "  Hello,  World!! ",
+      "out": "hello world"
+    },
+    {
+      "in": "SWIGGY*ORDER-123",
+      "out": "swiggy order 123"
+    },
+    {
+      "in": "Café—Bar",
+      "out": "café bar"
+    },
+    {
+      "in": "___",
+      "out": ""
+    }
+  ],
+  "clean": [
+    {
+      "in": "  Swiggy ",
+      "out": "swiggy"
+    },
+    {
+      "in": "x",
+      "out": null
+    },
+    {
+      "in": "!!",
+      "out": null
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": null
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "retro": {
+    "rules": [
+      {
+        "id": "r-amazon",
+        "vaultId": "v",
+        "pattern": "amazon",
+        "categoryId": "c-shop",
+        "appliesTo": null,
+        "createdAt": 1
+      },
+      {
+        "id": "r-prime",
+        "vaultId": "v",
+        "pattern": "amazon prime",
+        "categoryId": "c-ent",
+        "appliesTo": null,
+        "createdAt": 5
+      }
+    ],
+    "rule": "r-amazon",
+    "txns": [
+      {
+        "id": "t1",
+        "merchant": "Amazon",
+        "note": null,
+        "type": "expense",
+        "categoryId": "c-other"
+      },
+      {
+        "id": "t2",
+        "merchant": "Amazon",
+        "note": null,
+        "type": "expense",
+        "categoryId": "c-shop"
+      },
+      {
+        "id": "t3",
+        "merchant": "Amazon Prime",
+        "note": null,
+        "type": "expense",
+        "categoryId": "c-other"
+      },
+      {
+        "id": "t4",
+        "merchant": "Zomato",
+        "note": null,
+        "type": "expense",
+        "categoryId": "c-other"
+      }
+    ],
+    "expect": [
+      "t1"
+    ]
+  }
+}

@@ -53,11 +53,13 @@ class CapturePipeline {
     required CapturePoster poster,
     required String vaultId,
     bool Function()? alwaysReview,
+    Future<String?> Function(String merchant, TxnType type)? ruleFor,
     this.parser = const NotificationParser(),
     this.router = const CaptureRouter(),
     Uuid uuid = const Uuid(),
     DateTime Function()? clock,
   })  : _repo = repo,
+        _ruleFor = ruleFor,
         _links = links,
         _aliases = aliases,
         _transactions = transactions,
@@ -70,6 +72,9 @@ class CapturePipeline {
   final IPendingCaptureRepository _repo;
   final ICaptureAccountLinkRepository _links;
   final IMerchantAliasRepository _aliases;
+
+  /// The user's category rules, consulted before the learned merchant.
+  final Future<String?> Function(String merchant, TxnType type)? _ruleFor;
   final ITransactionRepository _transactions;
   final CapturePoster _poster;
   final String _vaultId;
@@ -135,7 +140,8 @@ class CapturePipeline {
         profileId: p.profileId, last4: p.accountLast4, instrument: p.instrument);
     final categoryId = merchant == null
         ? null
-        : await _aliases.categoryForMerchant(_vaultId, merchant);
+        : await _ruleFor?.call(merchant, p.type) ??
+              await _aliases.categoryForMerchant(_vaultId, merchant);
     final previousBalance =
         accountId == null ? null : await _repo.latestBalanceFor(_vaultId, accountId);
     final oppositeLeg = p.utr != null &&
