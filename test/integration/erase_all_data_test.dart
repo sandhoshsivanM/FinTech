@@ -120,6 +120,14 @@ void main() {
         source: 'sms',
         fingerprint: 'fp2',
         capturedAt: now));
+    await db.into(db.transfers).insert(TransfersCompanion.insert(
+        id: 'tf1',
+        vaultId: vault,
+        amount: d('2000'),
+        fromAccountId: 'a1',
+        toAccountId: 'acct-cash-$vault',
+        date: now,
+        createdAt: now));
 
     // The v4 lot-level portfolio — the five tables that used to survive.
     await db.into(db.instruments).insert(InstrumentsCompanion.insert(
@@ -192,6 +200,7 @@ void main() {
     expect(await count(db.transactionFingerprints), 0);
     expect(await count(db.postings), 0);
     expect(await count(db.pendingCaptures), 0);
+    expect(await count(db.transfers), 0, reason: 'transfers survived erase');
 
     final fts = await db
         .customSelect('SELECT count(*) AS n FROM transactions_fts')

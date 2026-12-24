@@ -1,3 +1,4 @@
+import 'package:khazana_domain/entities/transfer.dart';
 import 'package:khazana_domain/entities/transaction.dart';
 import 'package:khazana_domain/services/ledger_export.dart';
 
@@ -25,6 +26,7 @@ const ledgerExtension = {
   required List<AccountRow> accounts,
   required List<PostingRow> postings,
   required List<Txn> txns,
+  List<Transfer> transfers = const [],
   required List<CategoryRow> categories,
   required String currency,
   required LedgerFormat format,
@@ -54,6 +56,14 @@ const ledgerExtension = {
           id: t.id,
           date: localDay(t.date.millisecondsSinceEpoch),
           payee: payeeOf(t),
+          narration: t.note?.trim() ?? '',
+        ),
+      // The web export's shape: payee "Transfer", the note as narration.
+      for (final t in transfers)
+        LedgerEntry(
+          id: t.id,
+          date: localDay(t.date.millisecondsSinceEpoch),
+          payee: 'Transfer',
           narration: t.note?.trim() ?? '',
         ),
     ],

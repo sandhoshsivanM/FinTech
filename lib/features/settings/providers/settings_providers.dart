@@ -1,3 +1,4 @@
+import '../../accounts/providers/transfer_providers.dart';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -201,16 +202,18 @@ class SettingsActions {
   Future<String> exportLedger(LedgerFormat format) async {
     final db = _ref.read(databaseProvider);
     final vaultId = _ref.read(currentVaultIdProvider);
-    final (accounts, postings, txns, categories) = await (
+    final (accounts, postings, txns, categories, transfers) = await (
       db.accountDao.allForVault(vaultId),
       db.postingDao.allForVault(vaultId),
       _ref.read(transactionRepositoryProvider).getAll(vaultId),
       db.categoryDao.allForVault(vaultId),
+      db.transferDao.allForVault(vaultId),
     ).wait;
     final file = ledgerFile(
       accounts: accounts,
       postings: postings,
       txns: txns,
+      transfers: [for (final t in transfers) transferFromRow(t)],
       categories: categories,
       currency: _ref.read(baseCurrencyProvider),
       format: format,

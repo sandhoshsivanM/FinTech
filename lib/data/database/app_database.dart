@@ -22,6 +22,7 @@ import 'recurring_dao.dart';
 import 'sip_dao.dart';
 import 'snapshot_dao.dart';
 import 'transaction_dao.dart';
+import 'transfer_dao.dart';
 import 'vault_executor.dart';
 
 part 'app_database.g.dart';
@@ -61,6 +62,7 @@ part 'app_database.g.dart';
     SipPlans,
     SipInstalments,
     CategoryRules,
+    Transfers,
   ],
   daos: [
     TransactionDao,
@@ -81,6 +83,7 @@ part 'app_database.g.dart';
     PortfolioDao,
     SipDao,
     CategoryRuleDao,
+    TransferDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -96,7 +99,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -217,6 +220,16 @@ class AppDatabase extends _$AppDatabase {
             for (final c in [sipPlans.stepUpEvery, sipPlans.stepUpCap]) {
               await _addColumnIfMissing(m, sipPlans, c);
             }
+          }
+          // v14: transfers between your own accounts. One new table, nothing
+          // existing touched; guarded like v12 so a half-upgraded file does
+          // not fail on a second open.
+          if (from < 14) {
+            final exists = await customSelect(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+              variables: [Variable.withString(transfers.actualTableName)],
+            ).getSingleOrNull();
+            if (exists == null) await m.createTable(transfers);
           }
         },
       );
@@ -452,6 +465,8 @@ class AppDatabase extends _$AppDatabase {
       // Postings hang off transactions; pending captures are transient drafts.
       // The chart of accounts is structural (like categories) and is kept.
       await delete(postings).go();
+      // Transfers are entries like transactions; their postings went above.
+      await delete(transfers).go();
       await delete(pendingCaptures).go();
       // Masked account suffixes are identifying, so the links go too — unlike
       // the chart of accounts, they are learned from the user's own messages.

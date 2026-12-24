@@ -15,8 +15,10 @@ import '../../../core/di/data_providers.dart';
 import 'package:khazana_domain/entities/account.dart';
 import 'package:khazana_domain/entities/category.dart';
 import 'package:khazana_domain/entities/transaction.dart';
+import 'package:khazana_domain/entities/transfer.dart';
 import '../../../presentation/data_gate.dart';
 import '../../accounts/providers/account_providers.dart';
+import '../../accounts/providers/transfer_providers.dart';
 import '../../accounts/services/ledger_writer.dart';
 import '../providers/category_providers.dart';
 import '../providers/recurring_income_providers.dart';
@@ -65,8 +67,19 @@ class _TxnRow extends _Row {
   final Txn txn;
 }
 
-List<_Row> _groupByDay(List<Txn> txns) {
-  final sorted = [...txns]..sort((a, b) => b.date.compareTo(a.date));
+/// A transfer between two of your own accounts. Listed with the day's
+/// entries but left out of the day's net: moving money is not earning or
+/// spending it.
+class _TransferRow extends _Row {
+  const _TransferRow(this.transfer);
+  final Transfer transfer;
+}
+
+List<_Row> _groupByDay(List<Txn> txns, [List<Transfer> transfers = const []]) {
+  final sorted = <(DateTime, _Row)>[
+    for (final t in txns) (t.date, _TxnRow(t)),
+    for (final t in transfers) (t.date, _TransferRow(t)),
+  ]..sort((a, b) => b.$1.compareTo(a.$1));
   final rows = <_Row>[];
   DateTime? currentDay;
   var dayStart = 0;
@@ -85,8 +98,8 @@ List<_Row> _groupByDay(List<Txn> txns) {
     rows[dayStart - 1] = _DayHeader(currentDay, net);
   }
 
-  for (final t in sorted) {
-    final day = dayOf(t.date);
+  for (final (date, row) in sorted) {
+    final day = dayOf(date);
     if (currentDay == null || day != currentDay) {
       closeDay();
       currentDay = day;
@@ -94,7 +107,7 @@ List<_Row> _groupByDay(List<Txn> txns) {
       rows.add(_DayHeader(day, Decimal.zero));
       dayStart = rows.length;
     }
-    rows.add(_TxnRow(t));
+    rows.add(row);
   }
   closeDay();
   return rows;
@@ -115,6 +128,18 @@ class TxnFilter {
     if (type != null && t.type != type) return false;
     if (categoryId != null && t.categoryId != categoryId) return false;
     if (accountId != null && (t.accountId ?? cashId) != accountId) {
+      return false;
+    }
+    return true;
+  }
+
+  /// A transfer has no type or category, so it shows only when neither is
+  /// filtered; an account filter keeps it when either side is that account.
+  bool matchesTransfer(Transfer t) {
+    if (type != null || categoryId != null) return false;
+    if (accountId != null &&
+        t.fromAccountId != accountId &&
+        t.toAccountId != accountId) {
       return false;
     }
     return true;
@@ -223,6 +248,8 @@ class _TransactionList extends ConsumerWidget {
     final byId = {for (final c in categories) c.id: c};
     final filter = ref.watch(txnFilterProvider);
     final cashId = LedgerWriter.cashId(ref.watch(currentVaultIdProvider));
+    final transfers =
+        ref.watch(transferListProvider).valueOrNull ?? const <Transfer>[];
 
     return switch (state) {
       TransactionLoading() => const Center(child: CircularProgressIndicator()),
@@ -253,15 +280,19 @@ class _TransactionList extends ConsumerWidget {
             ),
             child: Column(children: [ReviewQueueBanner(), BudgetStrip()]),
           ),
-          if (transactions.isNotEmpty) const _FilterBar(),
+          if (transactions.isNotEmpty || transfers.isNotEmpty)
+            const _FilterBar(),
           Expanded(
-            child: transactions.isEmpty
+            child: transactions.isEmpty && transfers.isEmpty
                 ? const _EmptyState()
-                : _filtered(transactions, filter, cashId).isEmpty
+                : _filtered(transactions, filter, cashId).isEmpty &&
+                        _filteredTransfers(transfers, filter).isEmpty
                     ? const _NoMatches()
                     : _Ledger(
                         rows: _groupByDay(
-                            _filtered(transactions, filter, cashId)),
+                          _filtered(transactions, filter, cashId),
+                          _filteredTransfers(transfers, filter),
+                        ),
                         categories: byId),
           ),
         ],
@@ -272,6 +303,9 @@ class _TransactionList extends ConsumerWidget {
 
 List<Txn> _filtered(List<Txn> all, TxnFilter f, String cashId) =>
     f.active ? [for (final t in all) if (f.matches(t, cashId)) t] : all;
+
+List<Transfer> _filteredTransfers(List<Transfer> all, TxnFilter f) =>
+    f.active ? [for (final t in all) if (f.matchesTransfer(t)) t] : all;
 
 class _NoMatches extends ConsumerWidget {
   const _NoMatches();
@@ -316,6 +350,10 @@ class _Ledger extends ConsumerWidget {
                 ref.read(transactionListProvider.notifier).remove(txn.id),
             onTap: () => context.push(Routes.editTransaction, extra: txn),
             recurring: recurring[txn.id],
+          ),
+          _TransferRow(:final transfer) => _TransferTile(
+            transfer: transfer,
+            onTap: () => context.push(Routes.editTransfer, extra: transfer),
           ),
         };
       },
@@ -415,3 +453,90 @@ String categoryName(Category? c) => c?.name ?? 'Uncategorized';
 
 /// Sign helper.
 bool isIncome(Txn t) => t.type == TxnType.income;
+
+/// A transfer in the ledger: "HDFC Savings to Cash", in neutral ink because no
+/// money was earned or spent. Tap to correct or delete it.
+class _TransferTile extends ConsumerWidget {
+  const _TransferTile({required this.transfer, required this.onTap});
+
+  final Transfer transfer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accounts =
+        ref.watch(accountListProvider).valueOrNull ?? const <Account>[];
+    final cashId = LedgerWriter.cashId(ref.watch(currentVaultIdProvider));
+    String name(String id) => id == cashId
+        ? 'Cash'
+        : accounts.where((a) => a.id == id).firstOrNull?.name ?? 'Account';
+    final scheme = Theme.of(context).colorScheme;
+    final from = name(transfer.fromAccountId);
+    final to = name(transfer.toAccountId);
+    final sub = [
+      if (transfer.note?.isNotEmpty == true) transfer.note!,
+      'Transfer',
+      formatTxnDate(transfer.date),
+    ].join(' · ');
+
+    return Semantics(
+      button: true,
+      label: 'Transfer, ${Money.toWords(transfer.amount)}, from $from to $to, '
+          '${formatTxnDate(transfer.date)}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.swap_horiz_rounded,
+                    size: 20, color: scheme.onSurface),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$from to $to',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 14.5, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12, color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                Money.format(transfer.amount),
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

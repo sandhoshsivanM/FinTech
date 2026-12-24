@@ -521,9 +521,17 @@ class _FormState extends ConsumerState<_AddTransactionForm> {
 /// The money account a transaction moves: Cash, or any bank, wallet or card
 /// account that is not archived. Same choice the web form offers.
 class AccountPicker extends ConsumerWidget {
-  const AccountPicker({super.key, required this.value, required this.onChanged});
+  const AccountPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.label = 'Account',
+  });
   final String? value;
   final ValueChanged<String?> onChanged;
+
+  /// The field's label: "Account", or "From" / "To" on a transfer.
+  final String label;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -544,9 +552,9 @@ class AccountPicker extends ConsumerWidget {
       dropdownColor: AppTheme.menuSurface(context),
       initialValue: current,
       isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Account',
-        prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
       ),
       items: [
         const DropdownMenuItem<String?>(value: null, child: Text('Cash')),

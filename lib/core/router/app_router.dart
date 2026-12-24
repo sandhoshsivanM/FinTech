@@ -37,6 +37,8 @@ import '../../presentation/app_shell.dart';
 import '../../presentation/unlock_gate_screen.dart';
 import '../di/providers.dart';
 import '../services/notification_providers.dart';
+import '../../features/accounts/screens/add_transfer_screen.dart';
+import 'package:khazana_domain/entities/transfer.dart';
 import '../security/vault_state.dart';
 
 /// Routes. `/unlock` is the only location reachable while locked (PRD §3 gate).
@@ -46,6 +48,8 @@ abstract final class Routes {
   static const transactions = '/app/transactions';
   static const addTransaction = '/app/transactions/add';
   static const editTransaction = '/app/transactions/edit';
+  static const addTransfer = '/app/transactions/transfer';
+  static const editTransfer = '/app/transactions/transfer/edit';
   static const search = '/app/search';
   static const budget = '/app/budget';
   static const investments = '/app/investments';
@@ -103,6 +107,7 @@ abstract final class Routes {
     analytics: score,
     score: score,
     addTransaction: transactions,
+    addTransfer: transactions,
     budget: transactions,
     calendar: transactions,
     accounts: transactions,
@@ -200,6 +205,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => AddTransactionScreen(
                   editing: state.extra is Txn ? state.extra as Txn : null,
                 ),
+              ),
+              // Money between two of your own accounts; `extra` carries the
+              // transfer being corrected.
+              GoRoute(
+                path: 'transfer',
+                builder: (context, state) => const AddTransferScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => AddTransferScreen(
+                      editing:
+                          state.extra is Transfer ? state.extra as Transfer : null,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -233,6 +233,26 @@ class CategoryRules extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Money moved between two of your own accounts (schema v14). Kept apart
+/// from [Transactions] so budgets and reports never count it as spending or
+/// income; its two postings share its id as their entryId.
+@DataClassName('TransferRow')
+class Transfers extends Table {
+  TextColumn get id => text()();
+  TextColumn get vaultId => text()();
+  TextColumn get amount => text().map(const DecimalConverter())();
+  TextColumn get fromAccountId => text()();
+  TextColumn get toAccountId => text()();
+  IntColumn get date => integer()();
+  TextColumn get note => text().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer().nullable()();
+  BoolColumn get cleared => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Insurance policies (parity with web app — coverage + gap analysis).
 @DataClassName('InsuranceRow')
 class Insurances extends Table {
