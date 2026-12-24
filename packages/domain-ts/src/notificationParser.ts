@@ -128,10 +128,14 @@ const UTR_RE =
 const ACCOUNT_RE = /\b(?:a\/c|acct|account|ac)(?: ?(?:no\.?|number))? ?(?:[.:#-] ?)?[x*]+ ?([0-9]{3,6})/;
 const CARD_RE = /\bcard(?: ?(?:no\.?|number|ending(?: (?:in|with))?))? ?(?:[.:#-] ?)?[x*]* ?([0-9]{4})\b/;
 const MASK_RE = /\b[x*]{2,}([0-9]{3,6})\b/;
-const VPA_RE = /[a-z0-9._-]+@[a-z]/;
+// Is there a handle at all? One handle character before the '@' is enough, and
+// unlike `[..]+@`, it never rescans a long word from every letter.
+const VPA_RE = /[a-z0-9._-]@[a-z]/;
 // A UPI handle names the payee's app, not the sender's bank: "to abc@okaxis"
 // is not an Axis Bank alert. Removed before the body is searched for a bank.
-const VPA_FULL_RE_G = /[a-z0-9._-]+@[a-z][a-z0-9]*/g;
+// The lookbehind lets a match start only where a handle can begin. Without it,
+// a long word with no '@' is rescanned from every letter: quadratic.
+const VPA_FULL_RE_G = /(?<![a-z0-9._-])[a-z0-9._-]+@[a-z][a-z0-9]*/g;
 // Cards that do not say "credit card": "your slice card", "OneCard XX9876".
 const APP_CARD_RE = /\b(?:slice(?: credit)? card|onecard|uni card|unicard)\b/;
 
@@ -194,7 +198,7 @@ function matchProfile(lower: string, sender: string | undefined, profiles: BankP
   if (s) {
     for (const p of profiles) if (p.senderKeywords.some((kw) => s.includes(kw))) return p.id;
   }
-  const body = lower.replace(VPA_FULL_RE_G, ' ');
+  const body = lower.includes('@') ? lower.replace(VPA_FULL_RE_G, ' ') : lower;
   for (const p of profiles) if (p.senderKeywords.some((kw) => hasWord(body, kw))) return p.id;
   return null;
 }
