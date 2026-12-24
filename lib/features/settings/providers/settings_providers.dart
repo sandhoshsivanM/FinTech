@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:khazana_domain/services/ledger_export.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -13,6 +14,8 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/security/vault_state.dart';
 import '../../attachments/providers/attachment_providers.dart';
 import '../../import/backup_service.dart';
+import '../ledger_file.dart';
+import 'fx_providers.dart';
 
 final backupServiceProvider =
     Provider<BackupService>((ref) => const BackupService());
@@ -189,6 +192,34 @@ class SettingsActions {
   Future<void> eraseAllData() async {
     await _ref.read(databaseProvider).eraseAllData();
     await _ref.read(attachmentServiceProvider).purgeAll();
+  }
+
+  /// Writes the whole ledger as a plain-text Beancount or hledger file for
+  /// the share sheet. Not encrypted: the caller warns before calling this.
+  /// Written to the temporary directory, not documents, so a plaintext copy
+  /// of the books is not left behind next to the vault.
+  Future<String> exportLedger(LedgerFormat format) async {
+    final db = _ref.read(databaseProvider);
+    final vaultId = _ref.read(currentVaultIdProvider);
+    final (accounts, postings, txns, categories) = await (
+      db.accountDao.allForVault(vaultId),
+      db.postingDao.allForVault(vaultId),
+      _ref.read(transactionRepositoryProvider).getAll(vaultId),
+      db.categoryDao.allForVault(vaultId),
+    ).wait;
+    final file = ledgerFile(
+      accounts: accounts,
+      postings: postings,
+      txns: txns,
+      categories: categories,
+      currency: _ref.read(baseCurrencyProvider),
+      format: format,
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    final dir = await getTemporaryDirectory();
+    final out = p.join(dir.path, file.filename);
+    await File(out).writeAsString(file.text, flush: true);
+    return out;
   }
 
   /// Writes the error log to plaintext logs.json (PRD §5B).

@@ -1,0 +1,165 @@
+{
+  "_comment": [
+    "Shared case for packages/domain-ts/src/ledgerExport.ts and",
+    "packages/khazana_domain/lib/services/ledger_export.dart. Copied byte for byte to",
+    "webapp/src/domain/__fixtures__/ledger_export_cases.json; both suites check the copy.",
+    "The expected texts were checked with bean-check (Beancount 3) before they were pinned."
+  ],
+  "input": {
+    "currency": "INR",
+    "exportedOn": "2026-12-24",
+    "accounts": [
+      {
+        "id": "a-bank",
+        "name": "HDFC Salary",
+        "type": "asset",
+        "subtype": "bank",
+        "openingBalance": "50000"
+      },
+      {
+        "id": "a-cash",
+        "name": "Cash",
+        "type": "asset",
+        "subtype": "cash",
+        "openingBalance": "0"
+      },
+      {
+        "id": "l-card",
+        "name": "HDFC Millennia",
+        "type": "liability",
+        "subtype": "credit_card",
+        "openingBalance": "2000"
+      },
+      {
+        "id": "e-food",
+        "name": "Food",
+        "type": "expense",
+        "subtype": "expense",
+        "openingBalance": "0"
+      },
+      {
+        "id": "e-food2",
+        "name": "Food",
+        "type": "expense",
+        "subtype": "expense",
+        "openingBalance": "0"
+      },
+      {
+        "id": "e-odd",
+        "name": "₹ Café & Co.",
+        "type": "expense",
+        "subtype": "expense",
+        "openingBalance": "0"
+      },
+      {
+        "id": "i-salary",
+        "name": "Salary",
+        "type": "income",
+        "subtype": "income",
+        "openingBalance": "0"
+      }
+    ],
+    "entries": [
+      {
+        "id": "t3",
+        "date": "2026-01-10",
+        "payee": "Swiggy \"Instamart\"",
+        "narration": "Groceries\nweek 2"
+      },
+      {
+        "id": "t1",
+        "date": "2026-01-01",
+        "payee": "ACME Ltd",
+        "narration": "January salary"
+      },
+      {
+        "id": "t2",
+        "date": "2026-01-05",
+        "payee": "",
+        "narration": "To emergency fund"
+      },
+      {
+        "id": "t4",
+        "date": "2026-01-12",
+        "payee": "Cafe",
+        "narration": ""
+      },
+      {
+        "id": "t5",
+        "date": "2026-01-15",
+        "payee": "No legs",
+        "narration": "skipped"
+      },
+      {
+        "id": "t6",
+        "date": "2026-01-20",
+        "payee": "Old",
+        "narration": "account since deleted"
+      }
+    ],
+    "postings": [
+      {
+        "entryId": "t1",
+        "accountId": "a-bank",
+        "amount": "90000"
+      },
+      {
+        "entryId": "t1",
+        "accountId": "i-salary",
+        "amount": "-90000"
+      },
+      {
+        "entryId": "t2",
+        "accountId": "a-cash",
+        "amount": "5000"
+      },
+      {
+        "entryId": "t2",
+        "accountId": "a-bank",
+        "amount": "-5000"
+      },
+      {
+        "entryId": "t3",
+        "accountId": "e-food",
+        "amount": "1250.50"
+      },
+      {
+        "entryId": "t3",
+        "accountId": "l-card",
+        "amount": "-1250.50"
+      },
+      {
+        "entryId": "t4",
+        "accountId": "e-odd",
+        "amount": "99.999"
+      },
+      {
+        "entryId": "t4",
+        "accountId": "e-food2",
+        "amount": "0.001"
+      },
+      {
+        "entryId": "t4",
+        "accountId": "a-cash",
+        "amount": "-100"
+      },
+      {
+        "entryId": "t6",
+        "accountId": "gone-123",
+        "amount": "10"
+      },
+      {
+        "entryId": "t6",
+        "accountId": "a-cash",
+        "amount": "-10"
+      },
+      {
+        "entryId": "tx-missing",
+        "accountId": "a-cash",
+        "amount": "1"
+      }
+    ]
+  },
+  "beancount": "; Exported from Khazana on 2026-12-24. Plain text: not encrypted.\noption \"operating_currency\" \"INR\"\n\n2026-01-01 open Assets:Bank:HDFC-Salary INR\n2026-01-01 open Assets:Cash:Cash INR\n2026-01-01 open Equity:Opening-Balances INR\n2026-01-01 open Equity:Unknown-Gone-123 INR\n2026-01-01 open Expenses:Cafe-Co INR\n2026-01-01 open Expenses:Food INR\n2026-01-01 open Expenses:Food-2 INR\n2026-01-01 open Income:Salary INR\n2026-01-01 open Liabilities:Cards:HDFC-Millennia INR\n\n2026-01-01 * \"Opening balances\"\n  Assets:Bank:HDFC-Salary  50000.00 INR\n  Liabilities:Cards:HDFC-Millennia  -2000.00 INR\n  Equity:Opening-Balances  -48000.00 INR\n\n2026-01-01 * \"ACME Ltd\" \"January salary\"\n  Assets:Bank:HDFC-Salary  90000.00 INR\n  Income:Salary  -90000.00 INR\n\n2026-01-05 * \"\" \"To emergency fund\"\n  Assets:Bank:HDFC-Salary  -5000.00 INR\n  Assets:Cash:Cash  5000.00 INR\n\n2026-01-10 * \"Swiggy \\\"Instamart\\\"\" \"Groceries week 2\"\n  Expenses:Food  1250.50 INR\n  Liabilities:Cards:HDFC-Millennia  -1250.50 INR\n\n2026-01-12 * \"Cafe\" \"\"\n  Assets:Cash:Cash  -100.00 INR\n  Expenses:Cafe-Co  99.999 INR\n  Expenses:Food-2  0.001 INR\n\n2026-01-20 * \"Old\" \"account since deleted\"\n  Assets:Cash:Cash  -10.00 INR\n  Equity:Unknown-Gone-123  10.00 INR\n",
+  "hledger": "; Exported from Khazana on 2026-12-24. Plain text: not encrypted.\n\naccount Assets:Bank:HDFC-Salary\naccount Assets:Cash:Cash\naccount Equity:Opening-Balances\naccount Equity:Unknown-Gone-123\naccount Expenses:Cafe-Co\naccount Expenses:Food\naccount Expenses:Food-2\naccount Income:Salary\naccount Liabilities:Cards:HDFC-Millennia\n\n2026-01-01 Opening balances\n  Assets:Bank:HDFC-Salary  50000.00 INR\n  Liabilities:Cards:HDFC-Millennia  -2000.00 INR\n  Equity:Opening-Balances  -48000.00 INR\n\n2026-01-01 ACME Ltd | January salary\n  Assets:Bank:HDFC-Salary  90000.00 INR\n  Income:Salary  -90000.00 INR\n\n2026-01-05 To emergency fund\n  Assets:Bank:HDFC-Salary  -5000.00 INR\n  Assets:Cash:Cash  5000.00 INR\n\n2026-01-10 Swiggy \"Instamart\" | Groceries week 2\n  Expenses:Food  1250.50 INR\n  Liabilities:Cards:HDFC-Millennia  -1250.50 INR\n\n2026-01-12 Cafe\n  Assets:Cash:Cash  -100.00 INR\n  Expenses:Cafe-Co  99.999 INR\n  Expenses:Food-2  0.001 INR\n\n2026-01-20 Old | account since deleted\n  Assets:Cash:Cash  -10.00 INR\n  Equity:Unknown-Gone-123  10.00 INR\n"
+}
