@@ -78,6 +78,9 @@ void main() {
       'spaces after a reference keyword': 'debited rs 5 ref${' ' * 1900}x',
       'many merchant keywords, no terminator':
           'debited rs 5 ${'to a ' * 390}',
+      // The UPI-handle pattern scans for an '@' that never comes.
+      'one long word, no @': 'debited rs 5 ${'a' * 1900}',
+      'a bank keyword repeated': 'debited rs 5 ${'simplx ' * 270}',
     };
     for (final e in probes.entries) {
       test('${e.key} parses in linear time', () {

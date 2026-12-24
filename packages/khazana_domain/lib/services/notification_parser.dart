@@ -44,6 +44,16 @@ const List<BankProfile> defaultBankProfiles = [
   BankProfile(id: 'boi', name: 'Bank of India', senderKeywords: ['boiind', 'boibnk']),
   BankProfile(id: 'au', name: 'AU Small Finance Bank', senderKeywords: ['aubank', 'au small finance']),
   BankProfile(id: 'paytm', name: 'Paytm Payments Bank', senderKeywords: ['paytmb', 'paytm payments bank']),
+  // Wallets, pay-later and app-first cards, which name themselves in the body
+  // ("using Simpl", "on your slice card"). Keyword list after
+  // saurabhgupta050890/transaction-sms-parser (MIT).
+  BankProfile(id: 'amazonpay', name: 'Amazon Pay', senderKeywords: ['amazon pay']),
+  BankProfile(id: 'simpl', name: 'Simpl', senderKeywords: ['simpl']),
+  BankProfile(id: 'lazypay', name: 'LazyPay', senderKeywords: ['lazypay']),
+  BankProfile(id: 'slice', name: 'slice', senderKeywords: ['slice card', 'slice credit card']),
+  BankProfile(id: 'onecard', name: 'OneCard', senderKeywords: ['onecard']),
+  BankProfile(id: 'uni', name: 'Uni Card', senderKeywords: ['uni card', 'unicard']),
+  BankProfile(id: 'niyo', name: 'Niyo', senderKeywords: ['niyo']),
 ];
 
 /// The normalized output of parsing one message — the *only* thing that leaves
@@ -158,7 +168,7 @@ class NotificationParser {
   // Stripped so they are never read as the transaction amount. A card's
   // available *limit* is stripped too, but is not a balance.
   static final _balanceRe = RegExp(
-      r'(?:available balance|avl\.? ?bal(?:ance)?|a/c bal(?:ance)?|\bbal(?:ance)?) ?(?:is )?:? ?(?:rs[.:]?|inr|₹)? ?([0-9][0-9,]*(?:\.[0-9]{1,2})?)');
+      r'(?:available balance|avl\.? ?bal(?:ance)?|a/c bal(?:ance)?|\bbal(?:ance)?) ?(?:is )?[:-]? ?(?:rs[.:]?|inr|₹)? ?([0-9][0-9,]*(?:\.[0-9]{1,2})?)');
   static final _limitRe = RegExp(
       r'(?:avl\.? ?(?:lmt|limit)|available (?:credit )?limit) ?:? ?(?:rs[.:]?|inr|₹)? ?[0-9][0-9,]*(?:\.[0-9]{1,2})?');
   // Rail prefixes ("towards UPI/swiggy@ybl", "to VPA shop@icici") are skipped so
@@ -184,6 +194,13 @@ class NotificationParser {
       r'\bcard(?: ?(?:no\.?|number|ending(?: (?:in|with))?))? ?(?:[.:#-] ?)?[x*]* ?([0-9]{4})\b');
   static final _maskRe = RegExp(r'\b[x*]{2,}([0-9]{3,6})\b');
   static final _vpaRe = RegExp(r'[a-z0-9._-]+@[a-z]');
+  // A UPI handle names the payee's app, not the sender's bank: "to abc@okaxis"
+  // is not an Axis Bank alert. Removed before the body is searched for a bank.
+  static final _vpaFullRe = RegExp(r'[a-z0-9._-]+@[a-z][a-z0-9]*');
+  // Cards that do not say "credit card": "your slice card", "OneCard XX9876".
+  static final _appCardRe =
+      RegExp(r'\b(?:slice(?: credit)? card|onecard|uni card|unicard)\b');
+  static final _wordCharRe = RegExp(r'[a-z0-9]');
 
   /// Parses [raw] into a [ParsedNotification], or null if it isn't a
   /// recognizable completed financial transaction.
@@ -262,7 +279,9 @@ class NotificationParser {
   }
 
   CaptureInstrument _instrument(String lower) {
-    if (lower.contains('credit card')) return CaptureInstrument.creditCard;
+    if (lower.contains('credit card') || _appCardRe.hasMatch(lower)) {
+      return CaptureInstrument.creditCard;
+    }
     if (lower.contains('debit card')) return CaptureInstrument.debitCard;
     if (lower.contains('upi') || lower.contains('vpa') || _vpaRe.hasMatch(lower)) {
       return CaptureInstrument.upi;
@@ -293,10 +312,25 @@ class NotificationParser {
         if (p.senderKeywords.any(s.contains)) return p;
       }
     }
+    final body = lower.replaceAll(_vpaFullRe, ' ');
     for (final p in profiles) {
-      if (p.senderKeywords.any(lower.contains)) return p;
+      if (p.senderKeywords.any((kw) => _hasWord(body, kw))) return p;
     }
     return null;
+  }
+
+  /// A keyword in the body counts only as a whole word: 'simpl' is not in
+  /// 'simple'.
+  static bool _hasWord(String text, String kw) {
+    for (var i = text.indexOf(kw); i != -1; i = text.indexOf(kw, i + 1)) {
+      final before = i == 0 ? '' : text[i - 1];
+      final end = i + kw.length;
+      final after = end < text.length ? text[end] : '';
+      if (!_wordCharRe.hasMatch(before) && !_wordCharRe.hasMatch(after)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   static String _ymd(DateTime d) =>

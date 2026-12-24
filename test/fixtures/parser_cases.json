@@ -412,6 +412,89 @@
       "sender": "VM-PNBSMS",
       "text": "Transaction of Rs.1,200.00 on A/c XX8812 failed due to insufficient balance. -PNB",
       "expect": null
+    },
+    {
+      "name": "a upi handle names the payee's app, not the sender's bank",
+      "text": "Rs.500 debited from A/c XX1234 on 01-06-26 to VPA abc@okaxis. Avbl Bal Rs.10,000.50",
+      "expect": {
+        "amount": "500", "type": "expense", "merchant": "abc@okaxis",
+        "accountLast4": "1234", "availableBalance": "10000.5", "instrument": "upi",
+        "profileId": null, "timestamp": "2026-06-01"
+      }
+    },
+    {
+      "name": "balance after a dash",
+      "text": "INR 2000 debited from A/c no. XX3423 on 12-06-26 at SAMPLE STORE Avl Bal- INR 2343.23.",
+      "expect": {
+        "amount": "2000", "type": "expense", "merchant": "sample store",
+        "accountLast4": "3423", "availableBalance": "2343.23", "timestamp": "2026-06-12"
+      }
+    },
+    {
+      "name": "balance glued to a dash",
+      "text": "Acct XX123 debited INR 99.00 on 04-Jun-26. Avl Bal-INR 1,001.00",
+      "expect": {
+        "amount": "99", "type": "expense", "accountLast4": "123",
+        "availableBalance": "1001", "timestamp": "2026-06-04"
+      }
+    },
+    {
+      "name": "amazon pay wallet spend",
+      "text": "You have paid Rs.349.00 to Swiggy using Amazon Pay balance on 05-06-26. Amazon Pay balance: Rs.651.00",
+      "expect": {
+        "amount": "349", "type": "expense", "merchant": "swiggy",
+        "availableBalance": "651", "profileId": "amazonpay", "timestamp": "2026-06-05"
+      }
+    },
+    {
+      "name": "simpl pay-later spend",
+      "text": "Rs 250 spent at Zomato on 06-06-26 using Simpl. Your Simpl bill is Rs 1,250.",
+      "expect": {
+        "amount": "250", "type": "expense", "merchant": "zomato", "profileId": "simpl",
+        "timestamp": "2026-06-06"
+      }
+    },
+    {
+      "name": "'simple' in a shop name is not Simpl",
+      "text": "Rs.120 debited from A/c XX5555 on 07-06-26 at SIMPLE CAFE.",
+      "expect": {
+        "amount": "120", "merchant": "simple cafe", "profileId": null
+      }
+    },
+    {
+      "name": "lazypay pay-later spend",
+      "text": "Rs.199.00 paid to Blinkit on 08-06-26 via LazyPay. Total due: Rs.1,499.00",
+      "expect": {
+        "amount": "199", "type": "expense", "merchant": "blinkit",
+        "profileId": "lazypay", "timestamp": "2026-06-08"
+      }
+    },
+    {
+      "name": "slice card is a credit card; its limit is not a balance",
+      "text": "Rs. 540 spent on your slice card ending 4321 at AMAZON on 03-06-26. Available limit: Rs. 9,460",
+      "expect": {
+        "amount": "540", "type": "expense", "merchant": "amazon", "accountLast4": "4321",
+        "availableBalance": null, "instrument": "credit_card", "profileId": "slice",
+        "timestamp": "2026-06-03"
+      }
+    },
+    {
+      "name": "onecard spend",
+      "text": "INR 1,200.00 spent on OneCard XX9876 at FLIPKART on 05-06-26. Avl limit INR 48,800",
+      "expect": {
+        "amount": "1200", "type": "expense", "merchant": "flipkart",
+        "accountLast4": "9876", "availableBalance": null, "instrument": "credit_card",
+        "profileId": "onecard"
+      }
+    },
+    {
+      "name": "niyo account upi debit",
+      "text": "INR 750.00 debited from your Niyo account XX2222 for UPI txn to shop@ybl on 09-06-26. Ref 612345678901",
+      "expect": {
+        "amount": "750", "type": "expense", "merchant": "shop@ybl",
+        "accountLast4": "2222", "utr": "612345678901", "instrument": "upi",
+        "profileId": "niyo", "timestamp": "2026-06-09"
+      }
     }
   ]
 }
