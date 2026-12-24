@@ -74,6 +74,8 @@ class SipPlan {
     required this.dayOfMonth,
     required this.startDate,
     this.stepUpPct = 0,
+    this.stepUpEvery,
+    this.stepUpCap,
     this.remind = true,
     this.active = true,
   });
@@ -89,7 +91,7 @@ class SipPlan {
   final String name;
   final AssetType assetType;
 
-  /// Instalment amount in the first year, before any step-up.
+  /// The first instalment, before any step-up.
   final Decimal amount;
 
   /// 1–31. In shorter months the SIP falls on the month's last day, which is
@@ -97,8 +99,16 @@ class SipPlan {
   final int dayOfMonth;
   final CalendarDate startDate;
 
-  /// Yearly increase, applied every April. 0 = none.
+  /// Increase applied at each step-up, in percent. 0 = none.
   final int stepUpPct;
+
+  /// Months between step-ups, counted from the first instalment: 1, 3, 6 or
+  /// 12. Null means once a year, every April, which is what every plan made
+  /// before this option did, so old plans keep their amounts.
+  final int? stepUpEvery;
+
+  /// The amount never steps up past this. Null = no cap.
+  final Decimal? stepUpCap;
   final bool remind;
 
   /// False while paused. A paused plan keeps its history but is not due.
@@ -109,6 +119,8 @@ class SipPlan {
     int? dayOfMonth,
     CalendarDate? startDate,
     int? stepUpPct,
+    int? Function()? stepUpEvery,
+    Decimal? Function()? stepUpCap,
     bool? remind,
     bool? active,
   }) =>
@@ -122,6 +134,8 @@ class SipPlan {
         dayOfMonth: dayOfMonth ?? this.dayOfMonth,
         startDate: startDate ?? this.startDate,
         stepUpPct: stepUpPct ?? this.stepUpPct,
+        stepUpEvery: stepUpEvery != null ? stepUpEvery() : this.stepUpEvery,
+        stepUpCap: stepUpCap != null ? stepUpCap() : this.stepUpCap,
         remind: remind ?? this.remind,
         active: active ?? this.active,
       );

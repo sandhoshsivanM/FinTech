@@ -21,41 +21,28 @@ import { DEFAULT_ALLOCATION_TOLERANCE, targetVsActual } from '@khazana/domain/al
 import { portfolioSummary } from '@khazana/domain/portfolio';
 import {
   addDays, amountOn, investedThisFy, isoOf, monthlyTotal, monthsToClose, nextDue, pendingDue,
-  sipMix, sipMixWarning, SIP_LOOKBACK_DAYS, type IsoDate, type SipInstalment, type SipPlan,
+  sipMix, sipMixWarning, stepUpLabel, SIP_LOOKBACK_DAYS, type IsoDate, type SipInstalment, type SipPlan,
 } from '@khazana/domain/sip';
-import { PageIntro, Button, Chip, Field, Select, Toggle, EmptyState, GlassCard, buttonClass } from '@khazana/ui/ui';
+import { PageIntro, Button, Chip, Field, Select, EmptyState, GlassCard, buttonClass } from '@khazana/ui/ui';
 import { Kpi, KpiRow } from '@khazana/ui/Kpi';
 import { InfoNote, ErrorNote } from '@khazana/screens/components/import/ImportBits';
 import { NumberInput } from '@khazana/screens/components/NumberInput';
-import { DateInput } from '@khazana/screens/components/DateInput';
 import { formatDate } from '@khazana/screens/lib/dateFormat';
 import { short } from '@khazana/screens/lib/format';
 import { markDone, skip, undo, isoToMs } from '@khazana/screens/lib/sipRecord';
+import {
+  SipPlanFields, blankSipFields, ordinal, planFieldsOf, sipFieldsOf, sipFieldsValid, type SipFields,
+} from '@khazana/screens/components/SipPlanFields';
 
-const STEP_UPS = [5, 10, 15, 20];
-const DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
-
-const ordinal = (n: number) => {
-  if (n >= 29) return 'last day';
-  const s = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
-  return `${n}${s}`;
-};
 
 const fmtIso = (iso: IsoDate) => formatDate(isoToMs(iso));
 
-interface Draft {
+interface Draft extends SipFields {
   id: string | null;
   holdingId: string;
-  amount: string;
-  dayOfMonth: number;
-  startDate: IsoDate;
-  stepUp: boolean;
-  stepUpPct: number;
 }
 
-const blankDraft = (holdingId: string): Draft => ({
-  id: null, holdingId, amount: '', dayOfMonth: 5, startDate: isoOf(new Date()), stepUp: false, stepUpPct: 10,
-});
+const blankDraft = (holdingId: string): Draft => ({ id: null, holdingId, ...blankSipFields() });
 
 export default function SipsPage() {
   const plans = useApp((s) => s.sipPlans);
@@ -130,13 +117,12 @@ export default function SipsPage() {
   const savePlan = async () => {
     if (!draft) return;
     const h = holdingById.get(draft.holdingId);
-    if (!h || !draft.amount || D(draft.amount).lte(0)) return;
+    if (!h || !sipFieldsValid(draft)) return;
     const prev = draft.id ? planById.get(draft.id) : undefined;
     const plan: SipPlan = {
       id: draft.id ?? uid(), vaultId, profileId,
       holdingId: h.id, name: h.name || h.symbol, assetType: h.assetType,
-      amount: D(draft.amount).toString(), dayOfMonth: draft.dayOfMonth, startDate: draft.startDate,
-      stepUpPct: draft.stepUp ? draft.stepUpPct : 0, remind: prev?.remind ?? true, active: prev?.active ?? true,
+      ...planFieldsOf(draft), remind: prev?.remind ?? true, active: prev?.active ?? true,
       createdAt: prev?.createdAt ?? Date.now(),
     };
     await put(STORE.sipPlan, plan as unknown as SipPlan & Record<string, unknown>);
@@ -159,10 +145,7 @@ export default function SipsPage() {
     await del(STORE.sipPlan, p.id);
   };
 
-  const edit = (p: SipPlan) => setDraft({
-    id: p.id, holdingId: p.holdingId, amount: p.amount, dayOfMonth: p.dayOfMonth, startDate: p.startDate,
-    stepUp: p.stepUpPct > 0, stepUpPct: p.stepUpPct > 0 ? p.stepUpPct : 10,
-  });
+  const edit = (p: SipPlan) => setDraft({ id: p.id, holdingId: p.holdingId, ...sipFieldsOf(p) });
 
   // "Helps your allocation": the chosen holding's group gap, closed by this SIP alone.
   const helps = useMemo(() => {
@@ -198,7 +181,7 @@ export default function SipsPage() {
       {draft && (
         <GlassCard>
           <h2 className="fs-16 font-medium">{draft.id ? 'Edit SIP' : 'Add a SIP'}</h2>
-          <div className="grid gap-4 mt-4 md:grid-cols-4">
+          <div className="mt-4 max-w-md">
             <Field label="Fund or holding">
               <Select value={draft.holdingId} onChange={(e) => setDraft({ ...draft, holdingId: e.target.value })}>
                 {holdings.map((h) => (
@@ -206,38 +189,14 @@ export default function SipsPage() {
                 ))}
               </Select>
             </Field>
-            <Field label="Amount each month">
-              <NumberInput value={draft.amount} onChange={(amount) => setDraft({ ...draft, amount })} placeholder="5000" decimals={0} />
-            </Field>
-            <Field label="SIP date">
-              <Select value={String(draft.dayOfMonth)} onChange={(e) => setDraft({ ...draft, dayOfMonth: Number(e.target.value) })}>
-                {DAYS.map((d) => <option key={d} value={d}>{ordinal(d)} of month</option>)}
-                <option value={31}>Last day of month</option>
-              </Select>
-            </Field>
-            <Field label="Starts">
-              <DateInput value={draft.startDate} onChange={(startDate) => setDraft({ ...draft, startDate })} />
-            </Field>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Toggle on={draft.stepUp} onChange={(stepUp) => setDraft({ ...draft, stepUp })} label="Yearly step-up" />
-            <span className="text-sm">Yearly step-up <span className="text-muted">· raise the amount every April</span></span>
-            {draft.stepUp && (
-              <div role="radiogroup" aria-label="Step-up percentage" className="flex gap-2">
-                {STEP_UPS.map((p) => (
-                  <button
-                    key={p} type="button" role="radio" aria-checked={draft.stepUpPct === p}
-                    onClick={() => setDraft({ ...draft, stepUpPct: p })}
-                    className={buttonClass(draft.stepUpPct === p ? 'primary' : 'ghost')}
-                  >{p}%</button>
-                ))}
-              </div>
-            )}
+          <div className="mt-4">
+            <SipPlanFields value={draft} onChange={(f) => setDraft({ ...draft, ...f })} />
           </div>
           {helps && <div className="mt-4"><InfoNote tone={helps.tone}>{helps.text}</InfoNote></div>}
           <p className="text-xs text-muted mt-4">On each SIP date it shows here as due. Tap Mark done to record the units at that day&apos;s NAV.</p>
           <div className="flex gap-2 mt-4">
-            <Button onClick={() => void savePlan()} disabled={!draft.amount || D(draft.amount).lte(0)}>Save SIP</Button>
+            <Button onClick={() => void savePlan()} disabled={!sipFieldsValid(draft)}>Save SIP</Button>
             <Button variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
           </div>
         </GlassCard>
@@ -339,7 +298,7 @@ export default function SipsPage() {
                       <p className="font-semibold truncate">{p.name}</p>
                       <p className="text-xs text-muted">
                         {ASSET_GROUP_META[ASSET_GROUP_OF[p.assetType]].label} · {p.active ? `next ${n ? fmtIso(n) : '—'}` : 'paused'} · every month on the {ordinal(p.dayOfMonth)}
-                        {p.stepUpPct > 0 ? ` · +${p.stepUpPct}% each April` : ''}
+                        {p.stepUpPct > 0 ? ` · ${stepUpLabel(p)}` : ''}
                       </p>
                     </div>
                     <span className="font-semibold tabular-nums">{fmt.money(amountOn(p, today < p.startDate ? p.startDate : today))}</span>

@@ -1,9 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/di/data_providers.dart';
@@ -20,9 +18,9 @@ import '../../../presentation/data_gate.dart';
 import '../../../presentation/glass_card.dart';
 import '../providers/portfolio_providers.dart';
 import '../providers/sip_providers.dart';
+import '../widgets/sip_plan_fields.dart';
 
 const _uuid = Uuid();
-const kStepUpChoices = [5, 10, 15, 20];
 
 /// Adds a SIP, or edits / pauses / deletes one when [editing] is given.
 class AddSipScreen extends ConsumerStatefulWidget {
@@ -35,17 +33,9 @@ class AddSipScreen extends ConsumerStatefulWidget {
 }
 
 class _AddSipScreenState extends ConsumerState<AddSipScreen> {
-  late final _amount = TextEditingController(
-    text: widget.editing?.amount.toString() ?? '',
-  );
+  late final _fields = SipFieldsController(from: widget.editing)
+    ..addListener(_changed);
   String? _instrumentId;
-  late int _day = widget.editing?.dayOfMonth ?? DateTime.now().day;
-  late CalendarDate _start =
-      widget.editing?.startDate ?? CalendarDate.of(DateTime.now());
-  late bool _stepOn = (widget.editing?.stepUpPct ?? 0) > 0;
-  late int _step = (widget.editing?.stepUpPct ?? 0) > 0
-      ? widget.editing!.stepUpPct
-      : 10;
   late bool _remind = widget.editing?.remind ?? true;
   bool _saving = false;
 
@@ -57,29 +47,23 @@ class _AddSipScreenState extends ConsumerState<AddSipScreen> {
 
   @override
   void dispose() {
-    _amount.dispose();
+    _fields.dispose();
     super.dispose();
   }
 
-  Decimal? get _amountValue =>
-      Decimal.tryParse(_amount.text.trim().replaceAll(',', ''));
+  void _changed() => setState(() {});
 
   Future<void> _save(List<Instrument> instruments) async {
-    final amount = _amountValue;
     final inst = instruments.where((i) => i.id == _instrumentId).firstOrNull;
-    if (amount == null || amount <= Decimal.zero || inst == null) return;
+    if (!_fields.valid || inst == null) return;
     setState(() => _saving = true);
     final e = widget.editing;
-    final plan = SipPlan(
+    final plan = _fields.toPlan(
       id: e?.id ?? _uuid.v4(),
       vaultId: ref.read(currentVaultIdProvider),
       instrumentId: inst.id,
       name: inst.name,
       assetType: inst.kind,
-      amount: amount,
-      dayOfMonth: _day,
-      startDate: _start,
-      stepUpPct: _stepOn ? _step : 0,
       remind: _remind,
       active: e?.active ?? true,
     );
@@ -127,15 +111,6 @@ class _AddSipScreenState extends ConsumerState<AddSipScreen> {
     if (mounted) context.go(Routes.investmentsSips);
   }
 
-  Future<void> _pickStart() async {
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _start.toDateTime(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-    );
-    if (d != null) setState(() => _start = CalendarDate.of(d));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +121,7 @@ class _AddSipScreenState extends ConsumerState<AddSipScreen> {
     final canSave =
         !_saving &&
         inst != null &&
-        (_amountValue ?? Decimal.zero) > Decimal.zero;
+        _fields.valid;
 
     return Scaffold(
       appBar: AppBar(
@@ -221,72 +196,7 @@ class _AddSipScreenState extends ConsumerState<AddSipScreen> {
                           onChanged: (v) => setState(() => _instrumentId = v),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        TextField(
-                          key: const Key('sip-amount'),
-                          controller: _amount,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[0-9.,]'),
-                            ),
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: 'Amount each month',
-                            prefixText: '₹',
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DropdownButtonFormField<int>(
-                                // Half a phone's width is too narrow for
-                                // "23 of month" at larger text sizes: fill the
-                                // field and ellipsize instead of overflowing.
-                                isExpanded: true,
-                                dropdownColor: AppTheme.menuSurface(context),
-                                initialValue: _day,
-                                decoration: const InputDecoration(
-                                  labelText: 'SIP date',
-                                ),
-                                items: [
-                                  for (var d = 1; d <= 31; d++)
-                                    DropdownMenuItem(
-                                      value: d,
-                                      child: Text(
-                                        d >= 29
-                                            ? '$d (or month end)'
-                                            : '$d of month',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (v) =>
-                                    setState(() => _day = v ?? _day),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: InkWell(
-                                onTap: _pickStart,
-                                child: InputDecorator(
-                                  decoration: const InputDecoration(
-                                    labelText: 'Starts',
-                                  ),
-                                  child: Text(
-                                    DateFormat(
-                                      'd MMM y',
-                                    ).format(_start.toDateTime()),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        SipPlanFields(controller: _fields),
                       ],
                     ),
                   ),
@@ -295,25 +205,6 @@ class _AddSipScreenState extends ConsumerState<AddSipScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Yearly step-up'),
-                          subtitle: const Text('Raise the amount every April'),
-                          value: _stepOn,
-                          onChanged: (v) => setState(() => _stepOn = v),
-                        ),
-                        if (_stepOn)
-                          Wrap(
-                            spacing: AppSpacing.sm,
-                            children: [
-                              for (final p in kStepUpChoices)
-                                ChoiceChip(
-                                  label: Text('$p%'),
-                                  selected: _step == p,
-                                  onSelected: (_) => setState(() => _step = p),
-                                ),
-                            ],
-                          ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text('Remind me on each SIP date'),
@@ -328,7 +219,7 @@ class _AddSipScreenState extends ConsumerState<AddSipScreen> {
                   ),
                   if (inst != null) ...[
                     const SizedBox(height: AppSpacing.md),
-                    _HelpsNote(group: inst.group, monthly: _amountValue),
+                    _HelpsNote(group: inst.group, monthly: _fields.amountValue),
                   ],
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton(

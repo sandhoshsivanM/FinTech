@@ -24,13 +24,21 @@ export interface SipPlan {
   holdingId: string;
   name: string;
   assetType: AssetType;
-  /** First-year instalment, a Decimal string. */
+  /** The first instalment, before any step-up, a Decimal string. */
   amount: string;
   /** 1–31; clamps to the last day of shorter months, as AMCs do. */
   dayOfMonth: number;
   startDate: IsoDate;
-  /** Yearly increase applied every April. 0 = none. */
+  /** Increase applied at each step-up, in percent. 0 = none. */
   stepUpPct: number;
+  /**
+   * Months between step-ups, counted from the first instalment: 1, 3, 6 or 12.
+   * Absent or null means once a year, every April, which is what every plan
+   * made before this option did, so old plans keep their amounts.
+   */
+  stepUpEvery?: StepUpEvery | null;
+  /** The amount never steps up past this, a Decimal string. Absent = no cap. */
+  stepUpCap?: string | null;
   remind: boolean;
   /** False while paused. */
   active: boolean;
@@ -59,6 +67,10 @@ export interface SipInstalment {
   holdingBefore?: { quantity: string; avgCost: string; firstPurchaseDate?: number | null } | null;
   decidedAt: number;
 }
+
+/** Months between step-ups. */
+export type StepUpEvery = 1 | 3 | 6 | 12;
+export const STEP_UP_EVERY: StepUpEvery[] = [1, 3, 6, 12];
 
 export const SIP_LOOKBACK_DAYS = 35;
 export const STEP_UP_MONTH = 4;
@@ -110,8 +122,29 @@ export function occurrences(plan: SipPlan, from: IsoDate, to: IsoDate): IsoDate[
   return out;
 }
 
+/** The first due date on or after the plan's start. */
+export function firstDue(plan: SipPlan): IsoDate {
+  const { y, m } = parseIso(plan.startDate);
+  const d = dueDateIn(plan, y, m);
+  return d >= plan.startDate ? d : dueDateIn(plan, m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1);
+}
+
+/**
+ * Step-ups applied by [on].
+ *
+ * Every N months: one on the instalment N, 2N, 3N… months after the first, so
+ * a SIP started in December with a yearly step-up rises next December, as the
+ * fund house does it. Legacy (no interval): one per April 1st after the start.
+ */
 export function stepUpsBy(plan: SipPlan, on: IsoDate): number {
   if (plan.stepUpPct <= 0) return 0;
+  if (plan.stepUpEvery) {
+    const a = parseIso(firstDue(plan));
+    const o = parseIso(on);
+    let months = (o.y * 12 + o.m) - (a.y * 12 + a.m);
+    if (on < dueDateIn(plan, o.y, o.m)) months--;
+    return months <= 0 ? 0 : Math.floor(months / plan.stepUpEvery);
+  }
   let n = 0;
   const startY = parseIso(plan.startDate).y;
   const onY = parseIso(on).y;
@@ -122,12 +155,24 @@ export function stepUpsBy(plan: SipPlan, on: IsoDate): number {
   return n;
 }
 
+/** The instalment on [on]: step-ups compounded, held at the cap, rounded to the rupee. */
 export function amountOn(plan: SipPlan, on: IsoDate): Decimal {
+  const base = D(plan.amount);
+  const cap = plan.stepUpCap ? Decimal.max(D(plan.stepUpCap), base) : null;
   const steps = stepUpsBy(plan, on);
   const factor = HUNDRED.plus(plan.stepUpPct).div(HUNDRED);
-  let a = D(plan.amount);
-  for (let i = 0; i < steps; i++) a = a.times(factor);
+  let a = base;
+  for (let i = 0; i < steps && !(cap && a.gte(cap)); i++) a = a.times(factor);
+  if (cap && a.gt(cap)) a = cap;
   return a.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+}
+
+/** "every 3 months", "each April": how a plan's step-up reads in a list. */
+export function stepUpLabel(plan: Pick<SipPlan, 'stepUpPct' | 'stepUpEvery'>): string {
+  if (plan.stepUpPct <= 0) return '';
+  const every: Record<number, string> = { 1: 'every month', 3: 'every 3 months', 6: 'every 6 months', 12: 'every year' };
+  const when = (plan.stepUpEvery && every[plan.stepUpEvery]) || 'each April';
+  return `+${plan.stepUpPct}% ${when}`;
 }
 
 export function pendingDue(plan: SipPlan, instalments: SipInstalment[], today: IsoDate): IsoDate[] {

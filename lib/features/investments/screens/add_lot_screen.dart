@@ -15,6 +15,9 @@ import 'package:khazana_domain/entities/portfolio.dart';
 import '../../../presentation/data_gate.dart';
 import '../../../presentation/glass_card.dart';
 import '../providers/portfolio_providers.dart';
+import '../providers/sip_providers.dart';
+import '../widgets/sip_plan_fields.dart';
+import 'package:khazana_domain/entities/sip.dart';
 
 const _uuid = Uuid();
 
@@ -53,6 +56,24 @@ class _AddLotScreenState extends ConsumerState<AddLotScreen> {
   DateTime _date = DateTime.now();
   bool _saving = false;
 
+  // A fund bought by SIP is set up here in one go: this buy, and the plan for
+  // the months ahead. The buy already holds the instalment bought on the trade
+  // date, so the plan is due from the next date: never ask for it twice.
+  bool _sipOn = false;
+  late final _sip = SipFieldsController()..addListener(_sipChanged);
+
+  void _sipChanged() => setState(() {});
+
+  void _sipDefaults() {
+    if (_sip.startTouched) return;
+    _sip.update((c) {
+      c.start = CalendarDate.of(_date).addDays(1);
+      c.day = _date.day;
+    });
+  }
+
+  bool get _offerSip => _isFund && _side == TradeSide.buy;
+
   @override
   void dispose() {
     for (final c in [
@@ -67,6 +88,7 @@ class _AddLotScreenState extends ConsumerState<AddLotScreen> {
     ]) {
       c.dispose();
     }
+    _sip.dispose();
     super.dispose();
   }
 
@@ -135,6 +157,18 @@ class _AddLotScreenState extends ConsumerState<AddLotScreen> {
         ),
       );
 
+      if (_offerSip && _sipOn && _sip.valid) {
+        await ref.read(sipActionsProvider).savePlan(
+          _sip.toPlan(
+            id: _uuid.v4(),
+            vaultId: vaultId,
+            instrumentId: instrument.id,
+            name: instrument.name,
+            assetType: instrument.kind,
+          ),
+        );
+      }
+
       final current = _parse(_currentPrice.text);
       if (current != null) {
         await actions.recordManualPrice(
@@ -148,6 +182,7 @@ class _AddLotScreenState extends ConsumerState<AddLotScreen> {
         SnackBar(
           content: Text(
             '${_side == TradeSide.buy ? 'Buy' : 'Sell'} recorded'
+            '${_offerSip && _sipOn ? ' and SIP set up' : ''}'
             '${current == null ? ' — add a price to see profit and loss' : ''}',
           ),
         ),
@@ -353,7 +388,10 @@ class _AddLotScreenState extends ConsumerState<AddLotScreen> {
                           firstDate: DateTime(1990),
                           lastDate: DateTime.now(),
                         );
-                        if (picked != null) setState(() => _date = picked);
+                        if (picked != null) {
+                          setState(() => _date = picked);
+                          _sipDefaults();
+                        }
                       },
                       child: InputDecorator(
                         decoration: const InputDecoration(
@@ -407,9 +445,51 @@ class _AddLotScreenState extends ConsumerState<AddLotScreen> {
                   ),
                 ),
               ],
+              if (_offerSip) ...[
+                const SizedBox(height: AppSpacing.md),
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SwitchListTile(
+                        key: const Key('lot-sip'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('I invest in this by SIP'),
+                        subtitle: const Text(
+                          'Set up the monthly plan here too',
+                        ),
+                        value: _sipOn,
+                        onChanged: (v) {
+                          setState(() => _sipOn = v);
+                          if (v) _sipDefaults();
+                        },
+                      ),
+                      if (_sipOn) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        SipPlanFields(controller: _sip),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'The units above are what you already own, so the '
+                          'SIP is due from the next date after this buy. Each '
+                          'SIP date, tap Mark done to add that month\'s units.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
-                onPressed: _saving ? null : _save,
+                key: const Key('lot-save'),
+                onPressed: _saving || (_offerSip && _sipOn && !_sip.valid)
+                    ? null
+                    : _save,
                 child: _saving
                     ? const SizedBox(
                         width: 18,

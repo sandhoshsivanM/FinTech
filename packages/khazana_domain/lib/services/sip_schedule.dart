@@ -42,9 +42,33 @@ List<CalendarDate> occurrences(
   return out;
 }
 
-/// Step-ups applied by [on]: one per April 1st after the start date.
+/// Months between step-ups the screens offer.
+const kStepUpEvery = [1, 3, 6, 12];
+
+/// The first due date on or after the plan's start.
+CalendarDate firstDue(SipPlan plan) {
+  final s = plan.startDate;
+  final d = dueDateIn(plan, s.year, s.month);
+  if (!(d < s)) return d;
+  return s.month == 12
+      ? dueDateIn(plan, s.year + 1, 1)
+      : dueDateIn(plan, s.year, s.month + 1);
+}
+
+/// Step-ups applied by [on].
+///
+/// Every N months: one on the instalment N, 2N, 3N… months after the first, so
+/// a SIP started in December with a yearly step-up rises next December, as the
+/// fund house does it. Legacy (no interval): one per April 1st after the start.
 int stepUpsBy(SipPlan plan, CalendarDate on) {
   if (plan.stepUpPct <= 0) return 0;
+  final every = plan.stepUpEvery;
+  if (every != null && every > 0) {
+    final a = firstDue(plan);
+    var months = (on.year * 12 + on.month) - (a.year * 12 + a.month);
+    if (on < dueDateIn(plan, on.year, on.month)) months--;
+    return months <= 0 ? 0 : months ~/ every;
+  }
   var n = 0;
   for (var y = plan.startDate.year; y <= on.year; y++) {
     final april = CalendarDate(y, kStepUpMonth, 1);
@@ -53,15 +77,34 @@ int stepUpsBy(SipPlan plan, CalendarDate on) {
   return n;
 }
 
-/// The instalment amount on [on], step-ups applied, rounded to the rupee.
+/// The instalment on [on]: step-ups compounded, held at the cap, rounded to
+/// the rupee.
 Decimal amountOn(SipPlan plan, CalendarDate on) {
+  final base = plan.amount;
+  final rawCap = plan.stepUpCap;
+  final cap = rawCap == null ? null : (rawCap > base ? rawCap : base);
   final steps = stepUpsBy(plan, on);
-  var a = plan.amount;
-  final factor = (_hundred + Decimal.fromInt(plan.stepUpPct)) / _hundred;
-  for (var i = 0; i < steps; i++) {
-    a = (a * factor.toDecimal(scaleOnInfinitePrecision: 12));
+  var a = base;
+  final factor = ((_hundred + Decimal.fromInt(plan.stepUpPct)) / _hundred)
+      .toDecimal(scaleOnInfinitePrecision: 12);
+  for (var i = 0; i < steps && !(cap != null && a >= cap); i++) {
+    a = a * factor;
   }
+  if (cap != null && a > cap) a = cap;
   return a.round();
+}
+
+/// "every 3 months", "each April": how a plan's step-up reads in a list.
+String stepUpLabel(SipPlan plan) {
+  if (plan.stepUpPct <= 0) return '';
+  final when = switch (plan.stepUpEvery) {
+    1 => 'every month',
+    3 => 'every 3 months',
+    6 => 'every 6 months',
+    12 => 'every year',
+    _ => 'each April',
+  };
+  return '+${plan.stepUpPct}% $when';
 }
 
 /// Due dates the user has not answered yet, oldest first.
