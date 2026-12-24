@@ -1,0 +1,31 @@
+{
+  "about": "Bank found from an account's name, for the wallet card's logo. Run by test/unit/bank_brand_test.dart and webapp/src/domain/bankBrand.test.ts; keep the webapp/src/domain/__fixtures__ copy byte-identical.",
+  "cases": [
+    { "name": "bank code at the start", "account": "HDFC Savings", "expect": "hdfc" },
+    { "name": "case and punctuation do not matter", "account": "icici-salary (joint)", "expect": "icici" },
+    { "name": "SBI by code", "account": "SBI Credit card", "expect": "sbi" },
+    { "name": "SBI by full name", "account": "State Bank of India pension", "expect": "sbi" },
+    { "name": "Union Bank of India is not Bank of India", "account": "Union Bank of India", "expect": "union" },
+    { "name": "Bank of India by full name", "account": "Bank of India FD", "expect": "boi" },
+    { "name": "Bank of Baroda by full name", "account": "Bank of Baroda", "expect": "bob" },
+    { "name": "Baroda alone", "account": "Baroda current", "expect": "bob" },
+    { "name": "a person called Bob is not a bank", "account": "Bob's share", "expect": null },
+    { "name": "Yes alone is not a bank", "account": "Yes money", "expect": null },
+    { "name": "Yes Bank by full name", "account": "Yes Bank savings", "expect": "yes" },
+    { "name": "Axis", "account": "Axis Travel card", "expect": "axis" },
+    { "name": "Kotak", "account": "Kotak 811", "expect": "kotak" },
+    { "name": "Canara", "account": "Canara Joint account", "expect": "canara" },
+    { "name": "PNB by code", "account": "PNB", "expect": "pnb" },
+    { "name": "IndusInd", "account": "IndusInd Pinnacle", "expect": "indusind" },
+    { "name": "IDFC First", "account": "IDFC First emergency fund", "expect": "idfc" },
+    { "name": "Federal", "account": "Federal Bank NRE", "expect": "federal" },
+    { "name": "IDBI", "account": "IDBI savings", "expect": "idbi" },
+    { "name": "AU by full name", "account": "AU Small Finance Bank", "expect": "au" },
+    { "name": "Au alone is not a bank", "account": "Au pair wages", "expect": null },
+    { "name": "Paytm wallet is not the payments bank", "account": "Paytm wallet", "expect": null },
+    { "name": "Paytm Payments Bank", "account": "Paytm Payments Bank", "expect": "paytm" },
+    { "name": "code inside another word does not count", "account": "Sbiza cash box", "expect": null },
+    { "name": "no bank in the name", "account": "Cash in hand", "expect": null },
+    { "name": "empty name", "account": "", "expect": null }
+  ]
+}

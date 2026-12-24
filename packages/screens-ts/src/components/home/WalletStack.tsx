@@ -11,6 +11,8 @@ import { ZERO } from '@khazana/domain/money';
 import type { Account } from '@khazana/domain/types';
 import { motion, SPRING_SOFT } from '@khazana/ui/motion';
 import { CardTitle } from '@khazana/ui/Hint';
+import { bankForAccountName } from '@khazana/domain/bankBrand';
+import { BankMark } from './BankMark';
 
 /**
  * Per account type: a label and a card finish. The card is dark in both
@@ -155,6 +157,8 @@ export function WalletCard({
   // Balances are debit-signed: a credit card in use is negative, i.e. owed.
   const owed = account.type === 'liability';
   const shown = owed ? balance.neg() : balance;
+  // Cash is nobody's bank, whatever its name says.
+  const bank = account.subtype === 'cash' ? null : bankForAccountName(account.name);
   return (
     <div
       className="wallet-card h-full p-5 flex flex-col cursor-grab active:cursor-grabbing select-none"
@@ -174,11 +178,12 @@ export function WalletCard({
             <T text={owed ? 'Outstanding' : kind.label} decorative={decorative} />
           </div>
         </div>
-        <Wifi size={20} className="shrink-0 rotate-90 text-white/70" aria-hidden />
+        {bank && <BankMark bank={bank} />}
       </div>
 
       <div className="relative mt-3 flex items-center gap-3">
         <Chip />
+        <Wifi size={20} className="shrink-0 rotate-90 text-white/70" aria-hidden />
       </div>
 
       <div className="relative mt-auto">

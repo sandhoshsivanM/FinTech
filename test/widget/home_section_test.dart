@@ -156,6 +156,45 @@ void main() {
     expect(find.text('••••••'), findsWidgets);
   });
 
+  testWidgets('a card shows its bank logo from the bundle; cash shows none', (
+    tester,
+  ) async {
+    Account named(String id, String name, String subtype, String opening) =>
+        Account(
+          id: id,
+          vaultId: 'v1',
+          name: name,
+          type: AccountType.asset,
+          subtype: subtype,
+          openingBalance: Decimal.parse(opening),
+        );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountListProvider.overrideWith(
+            (ref) => Stream.value([
+              named('h', 'HDFC Savings', 'bank', '90000'),
+              named('k', 'Kotak 811', 'bank', '5000'),
+              // Named after a bank, but cash is nobody's bank.
+              named('c', 'SBI cash box', 'cash', '700'),
+            ]),
+          ),
+          postingListProvider.overrideWith((ref) => Stream.value(const [])),
+          liabilityListProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: WalletStack())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // HDFC has a bundled logo; Kotak has none, so it gets the drawn mark.
+    expect(find.byKey(const Key('bank-logo')), findsOneWidget);
+    expect(find.byKey(const Key('bank-fallback')), findsOneWidget);
+    expect(find.text('Kotak'), findsOneWidget);
+  });
+
   group('last 7 days', () {
     List<DayFlow> fortnight() {
       final today = DateTime.now();

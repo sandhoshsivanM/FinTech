@@ -1,0 +1,84 @@
+Bank logos bundled with Khazana
+================================
+
+These logos are shown on a person's own wallet cards, next to an account they
+named after that bank, so they can tell their accounts apart. They ship inside
+the app and are never fetched from the internet.
+
+The logos are trademarks of the banks named below. Khazana is not affiliated
+with, or endorsed by, any of them.
+
+Each file was taken from Wikimedia Commons on 2026-12-24 and rendered to a
+96 px tall PNG with its empty margins trimmed. Nothing else was changed.
+Commons marks most of them as public domain because they are simple text and
+shapes, too basic for copyright. That does not affect the trademark.
+
+Bank of Baroda's file is licensed CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). The resized copy here,
+bob.png, is shared under the same licence, with credit to the original
+uploader at the source page below.
+
+No freely licensed file was found for Kotak Mahindra Bank, IDBI Bank or
+AU Small Finance Bank. Their cards show a drawn mark instead: the brand colour,
+an initial and the bank's short name.
+
+To add or replace a logo, put the PNG here, copy it to webapp/public/banks/ and
+webapp-online/public/banks/, set hasLogo in packages/domain-ts/src/bankBrand.ts
+and packages/khazana_domain/lib/services/bank_brand.dart, and add it below.
+The tests fail if any copy is missing or different.
+
+axis.png  Axis Bank
+  Source: https://commons.wikimedia.org/wiki/File:AXISBank_Logo.svg
+  Licence of the file: Public domain
+
+bob.png  Bank of Baroda
+  Source: https://commons.wikimedia.org/wiki/File:Bank_of_Baroda_Logo_since_Dec_19.png
+  Licence of the file: CC BY-SA 4.0
+
+boi.png  Bank of India
+  Source: https://commons.wikimedia.org/wiki/File:Bank_of_India.png
+  Licence of the file: CC0
+
+canara.png  Canara Bank
+  Source: https://commons.wikimedia.org/wiki/File:Canara_Bank_Logo.svg
+  Licence of the file: Public domain
+
+federal.png  Federal Bank
+  Source: https://commons.wikimedia.org/wiki/File:Federal_bank.logo.svg
+  Licence of the file: Public domain
+
+hdfc.png  HDFC Bank
+  Source: https://commons.wikimedia.org/wiki/File:HDFC_Bank_Logo.svg
+  Licence of the file: Public domain
+
+icici.png  ICICI Bank
+  Source: https://commons.wikimedia.org/wiki/File:ICICI_Bank_Logo.svg
+  Licence of the file: Public domain
+
+idfc.png  IDFC First Bank
+  Source: https://commons.wikimedia.org/wiki/File:Logo_of_IDFC_First_Bank.svg
+  Licence of the file: Public domain
+
+indusind.png  IndusInd Bank
+  Source: https://commons.wikimedia.org/wiki/File:IndusInd_Bank_SVG_Logo.svg
+  Licence of the file: Public domain
+
+paytm.png  Paytm Payments Bank
+  Source: https://commons.wikimedia.org/wiki/File:Paytmbank-logo.4ba3db09.svg
+  Licence of the file: Public domain
+
+pnb.png  Punjab National Bank
+  Source: https://commons.wikimedia.org/wiki/File:Punjab_National_Bank_new_logo.svg
+  Licence of the file: Public domain
+
+sbi.png  State Bank of India
+  Source: https://commons.wikimedia.org/wiki/File:State_Bank_of_India.svg
+  Licence of the file: Public domain
+
+union.png  Union Bank of India
+  Source: https://commons.wikimedia.org/wiki/File:Union_Bank_of_India_Logo.svg
+  Licence of the file: Public domain
+
+yes.png  Yes Bank
+  Source: https://commons.wikimedia.org/wiki/File:Yes_Bank_SVG_Logo.svg
+  Licence of the file: Public domain

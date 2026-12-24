@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:khazana_domain/services/bank_brand.dart';
+
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/money_format.dart';
 import '../../reports/providers/dashboard_providers.dart';
@@ -244,6 +246,10 @@ class _Face extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Cash is nobody's bank, whatever its name says.
+    final bank = data.kind == WalletKind.cash
+        ? null
+        : bankForAccountName(data.name);
     return Container(
       padding: const EdgeInsets.all(18),
       clipBehavior: Clip.antiAlias,
@@ -311,14 +317,23 @@ class _Face extends StatelessWidget {
                   ],
                 ),
               ),
-              const RotatedBox(
+              if (bank != null) ...[
+                const SizedBox(width: 10),
+                _BankMark(bank: bank),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Row(
+            children: [
+              _Chip(),
+              SizedBox(width: 10),
+              RotatedBox(
                 quarterTurns: 1,
                 child: Icon(Icons.wifi, size: 20, color: Color(0xB3FFFFFF)),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const _Chip(),
           const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -347,6 +362,96 @@ class _Face extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A bank's logo on a white plate, for the corner of a wallet card. Logos are
+/// drawn for light backgrounds, so the plate keeps them readable on every
+/// finish. The logo is an asset bundled with the app (assets/banks/), never a
+/// network fetch. A bank with no bundled logo gets a drawn mark: its brand
+/// colour, an initial and its short name. Excluded from semantics: the
+/// account name beside it already says which bank it is.
+class _BankMark extends StatelessWidget {
+  const _BankMark({required this.bank});
+
+  final BankBrand bank;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        height: 26,
+        constraints: const BoxConstraints(maxWidth: 132),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xF2FFFFFF),
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: 4,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: bank.hasLogo
+            ? Image.asset(
+                bank.logoAsset,
+                key: const Key('bank-logo'),
+                height: 16,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                // A missing file must never break the card: fall back to the mark.
+                errorBuilder: (_, _, _) => _BankFallback(bank: bank),
+              )
+            : _BankFallback(bank: bank),
+      ),
+    );
+  }
+}
+
+class _BankFallback extends StatelessWidget {
+  const _BankFallback({required this.bank});
+
+  final BankBrand bank;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      key: const Key('bank-fallback'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Color(bank.color),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Text(
+            bank.short[0],
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          bank.short,
+          maxLines: 1,
+          style: const TextStyle(
+            color: Color(0xFF111214),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
     );
   }
 }

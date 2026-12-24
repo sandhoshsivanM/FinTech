@@ -94,6 +94,19 @@ export default function TermsPage() {
           Khazana includes open-source components under their own licences, including {terms.components}.
         </p>
         <p>
+          Bank logos on wallet cards are trademarks of their banks. Khazana is not affiliated with
+          or endorsed by any of them. The logo files come from Wikimedia Commons; Bank of
+          Baroda&apos;s is licensed{' '}
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/" className="text-accent underline underline-offset-2">
+            CC BY-SA 4.0
+          </a>
+          . Sources for each are in{' '}
+          <a href="/banks/CREDITS.txt" className="text-accent underline underline-offset-2">
+            the bank logo credits
+          </a>
+          .
+        </p>
+        <p>
           Questions:{' '}
           <a href={`mailto:${CONTACT}`} className="text-accent underline underline-offset-2">
             {CONTACT}
