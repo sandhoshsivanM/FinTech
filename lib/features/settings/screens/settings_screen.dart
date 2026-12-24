@@ -393,6 +393,13 @@ class _SettingsBody extends ConsumerWidget {
               onTap: () => context.go(Routes.marketData),
             ),
             ListTile(
+              key: const Key('category-rules'),
+              leading: const Icon(Icons.auto_fix_high),
+              title: const Text('Category rules'),
+              subtitle: const Text('Words that decide a category'),
+              onTap: () => context.go(Routes.categoryRules),
+            ),
+            ListTile(
               leading: const Icon(Icons.currency_exchange),
               title: const Text('Currency'),
               subtitle: const Text('Exchange rates'),

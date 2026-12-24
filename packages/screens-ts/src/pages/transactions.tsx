@@ -2,7 +2,7 @@
 import { useState, useMemo, useDeferredValue } from 'react';
 import Link from 'next/link';
 import {
-  Shapes, Trash2, Plus, Pencil, Download, ArrowRightLeft, Inbox,
+  Shapes, Trash2, Plus, Pencil, Download, ArrowRightLeft, Inbox, Wand2,
 } from 'lucide-react';
 import { isPendingCapture } from '@khazana/screens/lib/capture';
 import { CategoryIcon } from '@khazana/ui/CategoryIcon';
@@ -12,7 +12,7 @@ import { D } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
 import { STORE, type Transfer, type Txn, type TxnType } from '@khazana/domain/types';
 import { moneyAccounts } from '@khazana/domain/accountLedger';
-import { PageIntro, Button, Segmented, Input, Select, EmptyState, GlassCard } from '@khazana/ui/ui';
+import { PageIntro, Button, Segmented, Input, Select, EmptyState, GlassCard, buttonClass } from '@khazana/ui/ui';
 import { useConfirm } from '@khazana/screens/components/Confirm';
 import { BudgetStrip } from '@khazana/screens/components/BudgetStrip';
 import { formatDate, formatDayMonth, fromInputValue, toInputValue } from '@khazana/screens/lib/dateFormat';
@@ -252,6 +252,9 @@ export default function TransactionsPage() {
         subtitle={`${txns.length} transaction${txns.length !== 1 ? 's' : ''}${transfers.length > 0 ? ` · ${transfers.length} transfer${transfers.length !== 1 ? 's' : ''}` : ''}`}
         action={
           <div className="flex items-center gap-2">
+            <Link href="/rules" className={buttonClass('secondary')}>
+              <Wand2 size={15} /> Rules
+            </Link>
             <Button variant="soft" onClick={exportCsv} disabled={filtered.length === 0}>
               <Download size={15} /> Export CSV
             </Button>

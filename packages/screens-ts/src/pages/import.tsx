@@ -24,6 +24,7 @@ import {
 import { BROKERS, BANK_GROUPS, findBroker, findBank } from '@khazana/screens/lib/institutions';
 import { downloadCsv, holdingsTemplate, transactionsTemplate } from '@khazana/screens/lib/importTemplates';
 import { moneyAccounts } from '@khazana/domain/accountLedger';
+import { matchRule } from '@khazana/domain/categoryRules';
 import {
   GlassCard, PageIntro, SectionHeader, Segmented, Button, Field, Select, Chip,
 } from '@khazana/ui/ui';
@@ -338,6 +339,7 @@ function MoneyImport() {
   const holdings = useApp((s) => s.holdings);
   const accounts = useApp((s) => s.accounts);
   const categories = useApp((s) => s.categories);
+  const categoryRules = useApp((s) => s.categoryRules);
   const vaultId = useApp((s) => s.vaultId);
   const activeProfileId = useApp((s) => s.activeProfileId);
   const putMany = useApp((s) => s.putMany);
@@ -390,8 +392,18 @@ function MoneyImport() {
     }
   }
 
-  /** Resolves a category name to an existing id, or falls back to 'Other'. */
+  /**
+   * The category a row lands in: the file's own category column first, then
+   * one of the user's rules, then the keyword guess, then 'Other'.
+   */
+  function ruleFor(row: ParsedTxnRow) {
+    if (row.category || row.kind === 'transfer') return null;
+    const known = new Set(categories.map((c) => c.id));
+    return matchRule(categoryRules.filter((r) => known.has(r.categoryId)), { merchant: row.description, type: row.kind as TxnType });
+  }
   function categoryIdFor(row: ParsedTxnRow): string {
+    const ruled = ruleFor(row);
+    if (ruled) return ruled.categoryId;
     const wanted = row.category || guessCategory(row.description, row.kind);
     const hit = categories.find((c) => c.name.toLowerCase() === wanted.toLowerCase());
     if (hit) return hit.id;
@@ -610,7 +622,11 @@ function MoneyImport() {
                 <span key="a" className="tnum" style={{
                   color: r.kind === 'income' ? 'var(--income)' : r.kind === 'transfer' ? 'var(--muted)' : 'var(--expense)',
                 }}>{fmt.money(r.amount)}</span>,
-                r.category || guessCategory(r.description, r.kind) || 'Uncategorised',
+                (() => {
+                  const ruled = ruleFor(r);
+                  if (ruled) return categories.find((c) => c.id === ruled.categoryId)?.name ?? 'Uncategorised';
+                  return r.category || guessCategory(r.description, r.kind) || 'Uncategorised';
+                })(),
               ])}
             />
 

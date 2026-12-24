@@ -28,6 +28,7 @@ import '../../features/accounts/screens/accounts_screen.dart';
 import '../../features/transactions/screens/recurring_screen.dart';
 import '../../features/transactions/screens/search_screen.dart';
 import '../../features/transactions/screens/transactions_screen.dart';
+import '../../features/settings/screens/category_rules_screen.dart';
 import '../../features/settings/screens/currency_settings_screen.dart';
 import '../../features/settings/screens/notification_settings_screen.dart';
 import '../../features/settings/screens/market_data_settings_screen.dart';
@@ -68,6 +69,7 @@ abstract final class Routes {
   static const calendar = '/app/calendar';
   static const marketData = '/app/settings/market-data';
   static const currency = '/app/settings/currency';
+  static const categoryRules = '/app/settings/rules';
   static const notifications = '/app/settings/notifications';
   static const settings = '/app/settings';
 
@@ -118,6 +120,7 @@ abstract final class Routes {
     investments: investments,
     marketData: settings,
     currency: settings,
+    categoryRules: settings,
     notifications: settings,
     settings: settings,
     dashboard: dashboard,
@@ -268,6 +271,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'currency',
                 builder: (context, state) => const CurrencySettingsScreen(),
+              ),
+              GoRoute(
+                path: 'rules',
+                builder: (context, state) => const CategoryRulesScreen(),
               ),
               GoRoute(
                 path: 'notifications',

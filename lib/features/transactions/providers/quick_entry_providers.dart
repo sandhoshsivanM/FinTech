@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/data_providers.dart';
+import 'category_rule_providers.dart';
 import 'package:khazana_domain/entities/category.dart';
 import 'package:khazana_domain/services/nlp_parser.dart';
 
@@ -29,8 +30,15 @@ class QuickEntryResolver {
     final parsed = _ref.read(nlpParserProvider).parse(text);
     String? categoryId;
 
+    // (0) the user's own rule, read from the merchant and the whole text
+    categoryId = await ruledCategoryId(
+      _ref,
+      merchant: parsed.merchant,
+      note: text,
+      type: parsed.type,
+    );
     // (a) learned merchant alias
-    if (parsed.merchant != null) {
+    if (categoryId == null && parsed.merchant != null) {
       categoryId = await _ref
           .read(merchantAliasRepositoryProvider)
           .categoryForMerchant(

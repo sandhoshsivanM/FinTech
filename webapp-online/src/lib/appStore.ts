@@ -34,6 +34,7 @@ import {
   type Posting, type Profile, type ProfileKind, type RecurringRule, type Transfer, type WatchItem,
 } from '@khazana/domain/types';
 import type { AllocationTargetRecord } from '@khazana/domain/allocation';
+import type { CategoryRule } from '@khazana/domain/types';
 import type { SipInstalment, SipPlan } from '@khazana/domain/sip';
 import { toBase64 } from './crypto/bytes';
 import { decryptRecord, encryptRecord, KEY_VERSION } from './crypto/e2e';
@@ -90,6 +91,7 @@ export interface AppData {
   sipPlans: SipPlan[];
   sipInstalments: SipInstalment[];
   allocationTargets: AllocationTargetRecord[];
+  categoryRules: CategoryRule[];
   fxRates: FxRate[];
 }
 
@@ -145,7 +147,7 @@ const emptyData = (): AppData => ({
   txns: [], categories: [], budgets: [], goals: [], holdings: [], liabilities: [], recurring: [], insurances: [],
   snapshots: [], importBatches: [], lots: [], accounts: [], postings: [], transfers: [], pendingCaptures: [],
   watchlist: [], dividends: [], alerts: [], fxRates: [],
-  sipPlans: [], sipInstalments: [], allocationTargets: [],
+  sipPlans: [], sipInstalments: [], allocationTargets: [], categoryRules: [],
 });
 
 type Entity = EntityValue;
@@ -345,6 +347,7 @@ export function createAppStore(deps: AppDeps) {
         sipPlans: mine(list<SipPlan>(STORE.sipPlan)).sort((a, b) => a.createdAt - b.createdAt),
         sipInstalments: mine(list<SipInstalment>(STORE.sipInstalment)).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
         allocationTargets: mine(list<AllocationTargetRecord>(STORE.allocationTarget)),
+        categoryRules: list<CategoryRule>(STORE.categoryRule).sort((a, b) => a.createdAt - b.createdAt),
         fxRates: list<FxRate>(STORE.fxRate),
       });
     }
@@ -470,7 +473,7 @@ export function createAppStore(deps: AppDeps) {
         const s = get();
         // Every capture, not just this profile's: a message already captured under another profile is a duplicate.
         const existing = list<PendingCapture>(STORE.pendingCapture);
-        const plan = await planCaptures(inputs, { vaultId: s.vaultId, now: t, existing, txns: s.txns, categories: s.categories, newId: uid });
+        const plan = await planCaptures(inputs, { vaultId: s.vaultId, now: t, existing, txns: s.txns, categories: s.categories, rules: s.categoryRules, newId: uid });
         const accounts = new Set(s.accounts.map((a) => a.id));
         const muts: Mutation[] = [
           ...plan.captures.flatMap((c) => entryMutations(planState(), STORE.pendingCapture, c as unknown as EntityValue, accounts)),

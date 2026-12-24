@@ -214,6 +214,25 @@ class MerchantAliases extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// The user's category rules: "anything that says Swiggy is Food" (schema
+/// v12). Twin of the web's `categoryRule` records. [categoryId] deliberately
+/// has no foreign key: deleting a category must not fail because a rule names
+/// it; the rule is simply passed over until it points somewhere real.
+@DataClassName('CategoryRuleRow')
+class CategoryRules extends Table {
+  TextColumn get id => text()();
+  TextColumn get vaultId => text()();
+  TextColumn get pattern => text()();
+  TextColumn get categoryId => text()();
+
+  /// 'expense' | 'income', or null for either.
+  TextColumn get appliesTo => text().nullable()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Insurance policies (parity with web app — coverage + gap analysis).
 @DataClassName('InsuranceRow')
 class Insurances extends Table {

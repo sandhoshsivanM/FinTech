@@ -13278,6 +13278,359 @@ class SipInstalmentsCompanion extends UpdateCompanion<SipInstalmentRow> {
   }
 }
 
+class $CategoryRulesTable extends CategoryRules
+    with TableInfo<$CategoryRulesTable, CategoryRuleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoryRulesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _vaultIdMeta =
+      const VerificationMeta('vaultId');
+  @override
+  late final GeneratedColumn<String> vaultId = GeneratedColumn<String>(
+      'vault_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _patternMeta =
+      const VerificationMeta('pattern');
+  @override
+  late final GeneratedColumn<String> pattern = GeneratedColumn<String>(
+      'pattern', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _categoryIdMeta =
+      const VerificationMeta('categoryId');
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+      'category_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _appliesToMeta =
+      const VerificationMeta('appliesTo');
+  @override
+  late final GeneratedColumn<String> appliesTo = GeneratedColumn<String>(
+      'applies_to', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [id, vaultId, pattern, categoryId, appliesTo, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'category_rules';
+  @override
+  VerificationContext validateIntegrity(Insertable<CategoryRuleRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('vault_id')) {
+      context.handle(_vaultIdMeta,
+          vaultId.isAcceptableOrUnknown(data['vault_id']!, _vaultIdMeta));
+    } else if (isInserting) {
+      context.missing(_vaultIdMeta);
+    }
+    if (data.containsKey('pattern')) {
+      context.handle(_patternMeta,
+          pattern.isAcceptableOrUnknown(data['pattern']!, _patternMeta));
+    } else if (isInserting) {
+      context.missing(_patternMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+          _categoryIdMeta,
+          categoryId.isAcceptableOrUnknown(
+              data['category_id']!, _categoryIdMeta));
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('applies_to')) {
+      context.handle(_appliesToMeta,
+          appliesTo.isAcceptableOrUnknown(data['applies_to']!, _appliesToMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CategoryRuleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryRuleRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      vaultId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}vault_id'])!,
+      pattern: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pattern'])!,
+      categoryId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_id'])!,
+      appliesTo: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}applies_to']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $CategoryRulesTable createAlias(String alias) {
+    return $CategoryRulesTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryRuleRow extends DataClass implements Insertable<CategoryRuleRow> {
+  final String id;
+  final String vaultId;
+  final String pattern;
+  final String categoryId;
+
+  /// 'expense' | 'income', or null for either.
+  final String? appliesTo;
+  final int createdAt;
+  const CategoryRuleRow(
+      {required this.id,
+      required this.vaultId,
+      required this.pattern,
+      required this.categoryId,
+      this.appliesTo,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['vault_id'] = Variable<String>(vaultId);
+    map['pattern'] = Variable<String>(pattern);
+    map['category_id'] = Variable<String>(categoryId);
+    if (!nullToAbsent || appliesTo != null) {
+      map['applies_to'] = Variable<String>(appliesTo);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  CategoryRulesCompanion toCompanion(bool nullToAbsent) {
+    return CategoryRulesCompanion(
+      id: Value(id),
+      vaultId: Value(vaultId),
+      pattern: Value(pattern),
+      categoryId: Value(categoryId),
+      appliesTo: appliesTo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appliesTo),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CategoryRuleRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryRuleRow(
+      id: serializer.fromJson<String>(json['id']),
+      vaultId: serializer.fromJson<String>(json['vaultId']),
+      pattern: serializer.fromJson<String>(json['pattern']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      appliesTo: serializer.fromJson<String?>(json['appliesTo']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'vaultId': serializer.toJson<String>(vaultId),
+      'pattern': serializer.toJson<String>(pattern),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'appliesTo': serializer.toJson<String?>(appliesTo),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  CategoryRuleRow copyWith(
+          {String? id,
+          String? vaultId,
+          String? pattern,
+          String? categoryId,
+          Value<String?> appliesTo = const Value.absent(),
+          int? createdAt}) =>
+      CategoryRuleRow(
+        id: id ?? this.id,
+        vaultId: vaultId ?? this.vaultId,
+        pattern: pattern ?? this.pattern,
+        categoryId: categoryId ?? this.categoryId,
+        appliesTo: appliesTo.present ? appliesTo.value : this.appliesTo,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  CategoryRuleRow copyWithCompanion(CategoryRulesCompanion data) {
+    return CategoryRuleRow(
+      id: data.id.present ? data.id.value : this.id,
+      vaultId: data.vaultId.present ? data.vaultId.value : this.vaultId,
+      pattern: data.pattern.present ? data.pattern.value : this.pattern,
+      categoryId:
+          data.categoryId.present ? data.categoryId.value : this.categoryId,
+      appliesTo: data.appliesTo.present ? data.appliesTo.value : this.appliesTo,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryRuleRow(')
+          ..write('id: $id, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('pattern: $pattern, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('appliesTo: $appliesTo, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, vaultId, pattern, categoryId, appliesTo, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryRuleRow &&
+          other.id == this.id &&
+          other.vaultId == this.vaultId &&
+          other.pattern == this.pattern &&
+          other.categoryId == this.categoryId &&
+          other.appliesTo == this.appliesTo &&
+          other.createdAt == this.createdAt);
+}
+
+class CategoryRulesCompanion extends UpdateCompanion<CategoryRuleRow> {
+  final Value<String> id;
+  final Value<String> vaultId;
+  final Value<String> pattern;
+  final Value<String> categoryId;
+  final Value<String?> appliesTo;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const CategoryRulesCompanion({
+    this.id = const Value.absent(),
+    this.vaultId = const Value.absent(),
+    this.pattern = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.appliesTo = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoryRulesCompanion.insert({
+    required String id,
+    required String vaultId,
+    required String pattern,
+    required String categoryId,
+    this.appliesTo = const Value.absent(),
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        vaultId = Value(vaultId),
+        pattern = Value(pattern),
+        categoryId = Value(categoryId),
+        createdAt = Value(createdAt);
+  static Insertable<CategoryRuleRow> custom({
+    Expression<String>? id,
+    Expression<String>? vaultId,
+    Expression<String>? pattern,
+    Expression<String>? categoryId,
+    Expression<String>? appliesTo,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (vaultId != null) 'vault_id': vaultId,
+      if (pattern != null) 'pattern': pattern,
+      if (categoryId != null) 'category_id': categoryId,
+      if (appliesTo != null) 'applies_to': appliesTo,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoryRulesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? vaultId,
+      Value<String>? pattern,
+      Value<String>? categoryId,
+      Value<String?>? appliesTo,
+      Value<int>? createdAt,
+      Value<int>? rowid}) {
+    return CategoryRulesCompanion(
+      id: id ?? this.id,
+      vaultId: vaultId ?? this.vaultId,
+      pattern: pattern ?? this.pattern,
+      categoryId: categoryId ?? this.categoryId,
+      appliesTo: appliesTo ?? this.appliesTo,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (vaultId.present) {
+      map['vault_id'] = Variable<String>(vaultId.value);
+    }
+    if (pattern.present) {
+      map['pattern'] = Variable<String>(pattern.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (appliesTo.present) {
+      map['applies_to'] = Variable<String>(appliesTo.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryRulesCompanion(')
+          ..write('id: $id, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('pattern: $pattern, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('appliesTo: $appliesTo, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -13318,6 +13671,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $AllocationTargetsTable(this);
   late final $SipPlansTable sipPlans = $SipPlansTable(this);
   late final $SipInstalmentsTable sipInstalments = $SipInstalmentsTable(this);
+  late final $CategoryRulesTable categoryRules = $CategoryRulesTable(this);
   late final TransactionDao transactionDao =
       TransactionDao(this as AppDatabase);
   late final CategoryDao categoryDao = CategoryDao(this as AppDatabase);
@@ -13340,6 +13694,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       NotificationDeliveryDao(this as AppDatabase);
   late final PortfolioDao portfolioDao = PortfolioDao(this as AppDatabase);
   late final SipDao sipDao = SipDao(this as AppDatabase);
+  late final CategoryRuleDao categoryRuleDao =
+      CategoryRuleDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -13371,7 +13727,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         notificationDeliveries,
         allocationTargets,
         sipPlans,
-        sipInstalments
+        sipInstalments,
+        categoryRules
       ];
 }
 
@@ -22249,6 +22606,194 @@ typedef $$SipInstalmentsTableProcessedTableManager = ProcessedTableManager<
     (SipInstalmentRow, $$SipInstalmentsTableReferences),
     SipInstalmentRow,
     PrefetchHooks Function({bool sipId})>;
+typedef $$CategoryRulesTableCreateCompanionBuilder = CategoryRulesCompanion
+    Function({
+  required String id,
+  required String vaultId,
+  required String pattern,
+  required String categoryId,
+  Value<String?> appliesTo,
+  required int createdAt,
+  Value<int> rowid,
+});
+typedef $$CategoryRulesTableUpdateCompanionBuilder = CategoryRulesCompanion
+    Function({
+  Value<String> id,
+  Value<String> vaultId,
+  Value<String> pattern,
+  Value<String> categoryId,
+  Value<String?> appliesTo,
+  Value<int> createdAt,
+  Value<int> rowid,
+});
+
+class $$CategoryRulesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoryRulesTable> {
+  $$CategoryRulesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get vaultId => $composableBuilder(
+      column: $table.vaultId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get pattern => $composableBuilder(
+      column: $table.pattern, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+      column: $table.categoryId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get appliesTo => $composableBuilder(
+      column: $table.appliesTo, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$CategoryRulesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoryRulesTable> {
+  $$CategoryRulesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get vaultId => $composableBuilder(
+      column: $table.vaultId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get pattern => $composableBuilder(
+      column: $table.pattern, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+      column: $table.categoryId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get appliesTo => $composableBuilder(
+      column: $table.appliesTo, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CategoryRulesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoryRulesTable> {
+  $$CategoryRulesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get vaultId =>
+      $composableBuilder(column: $table.vaultId, builder: (column) => column);
+
+  GeneratedColumn<String> get pattern =>
+      $composableBuilder(column: $table.pattern, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+      column: $table.categoryId, builder: (column) => column);
+
+  GeneratedColumn<String> get appliesTo =>
+      $composableBuilder(column: $table.appliesTo, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CategoryRulesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CategoryRulesTable,
+    CategoryRuleRow,
+    $$CategoryRulesTableFilterComposer,
+    $$CategoryRulesTableOrderingComposer,
+    $$CategoryRulesTableAnnotationComposer,
+    $$CategoryRulesTableCreateCompanionBuilder,
+    $$CategoryRulesTableUpdateCompanionBuilder,
+    (
+      CategoryRuleRow,
+      BaseReferences<_$AppDatabase, $CategoryRulesTable, CategoryRuleRow>
+    ),
+    CategoryRuleRow,
+    PrefetchHooks Function()> {
+  $$CategoryRulesTableTableManager(_$AppDatabase db, $CategoryRulesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoryRulesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoryRulesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoryRulesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> vaultId = const Value.absent(),
+            Value<String> pattern = const Value.absent(),
+            Value<String> categoryId = const Value.absent(),
+            Value<String?> appliesTo = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CategoryRulesCompanion(
+            id: id,
+            vaultId: vaultId,
+            pattern: pattern,
+            categoryId: categoryId,
+            appliesTo: appliesTo,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String vaultId,
+            required String pattern,
+            required String categoryId,
+            Value<String?> appliesTo = const Value.absent(),
+            required int createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CategoryRulesCompanion.insert(
+            id: id,
+            vaultId: vaultId,
+            pattern: pattern,
+            categoryId: categoryId,
+            appliesTo: appliesTo,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$CategoryRulesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CategoryRulesTable,
+    CategoryRuleRow,
+    $$CategoryRulesTableFilterComposer,
+    $$CategoryRulesTableOrderingComposer,
+    $$CategoryRulesTableAnnotationComposer,
+    $$CategoryRulesTableCreateCompanionBuilder,
+    $$CategoryRulesTableUpdateCompanionBuilder,
+    (
+      CategoryRuleRow,
+      BaseReferences<_$AppDatabase, $CategoryRulesTable, CategoryRuleRow>
+    ),
+    CategoryRuleRow,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -22309,4 +22854,6 @@ class $AppDatabaseManager {
       $$SipPlansTableTableManager(_db, _db.sipPlans);
   $$SipInstalmentsTableTableManager get sipInstalments =>
       $$SipInstalmentsTableTableManager(_db, _db.sipInstalments);
+  $$CategoryRulesTableTableManager get categoryRules =>
+      $$CategoryRulesTableTableManager(_db, _db.categoryRules);
 }

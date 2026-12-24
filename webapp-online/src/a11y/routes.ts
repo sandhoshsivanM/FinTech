@@ -3,5 +3,5 @@
 export const SHARED_ROUTES = [
   'accounts', 'add', 'alerts', 'allocation', 'analytics', 'budget', 'calendar', 'capture', 'dashboard', 'dividends', 'forecast',
   'goals', 'help', 'holdings', 'import', 'insurance', 'investments', 'liabilities', 'markets', 'news', 'privacy',
-  'reconcile', 'recurring', 'reports', 'safety-net', 'score', 'sips', 'tax', 'terms', 'transactions', 'watchlist',
+  'reconcile', 'recurring', 'reports', 'rules', 'safety-net', 'score', 'sips', 'tax', 'terms', 'transactions', 'watchlist',
 ] as const;

@@ -115,6 +115,26 @@ void main() {
     expect(entry.captureId, second.capture!.id);
   });
 
+  test("the user's rule beats what the merchant was filed under before", () async {
+    await db.customStatement(
+        "INSERT INTO categories (id, vault_id, name) VALUES ('cat-treats', 'v1', 'Treats')");
+    final ruled = CapturePipeline(
+      repo: captures, links: links, aliases: aliases, transactions: txns,
+      poster: poster, vaultId: 'v1', alwaysReview: () => true, clock: () => now,
+      ruleFor: (merchant, type) async =>
+          merchant.toLowerCase().contains('swiggy') ? 'cat-treats' : null,
+    );
+    final out = await ruled.ingest(sms(upiSwiggy));
+    expect(out.capture!.categoryId, 'cat-treats');
+    // Teach the merchant Food, as an earlier approval would.
+    await aliases.learn('v1', out.capture!.merchant!, 'cat-food');
+    final again = await ruled.ingest(sms(upiSwiggyAgain));
+    expect(again.capture!.categoryId, 'cat-treats');
+    // Without a rule the learned merchant still decides.
+    expect(await aliases.categoryForMerchant('v1', out.capture!.merchant!),
+        'cat-food');
+  });
+
   test('"always review" keeps even a perfect capture out of the ledger', () async {
     final first = (await pipeline.ingest(sms(upiSwiggy))).capture!;
     await review.approve(first, categoryId: 'cat-food', accountId: 'acct-hdfc');

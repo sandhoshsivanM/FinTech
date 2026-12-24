@@ -73,7 +73,8 @@ void main() {
 
     final after = sql.sqlite3.open(file.path);
     expect(columns(after), containsAll(v11Columns));
-    expect(after.select('PRAGMA user_version').single.values.single, 11);
+    expect(after.select('PRAGMA user_version').single.values.single,
+        greaterThanOrEqualTo(11));
     after.dispose();
   });
 }

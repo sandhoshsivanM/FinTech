@@ -13,9 +13,10 @@
  * keeps a parser mistake from ever reaching the ledger unseen.
  */
 import { fingerprintInput, parseNotification, type ParsedNotification } from './notificationParser';
-import type { Category, CaptureSource, PendingCapture, Txn, TxnType } from './types';
+import type { Category, CategoryRule, CaptureSource, PendingCapture, Txn, TxnType } from './types';
 import { D } from './money';
 import { guessCategory } from './categoryGuess';
+import { matchRule } from './categoryRules';
 
 export interface CaptureInput {
   text: string;
@@ -81,14 +82,18 @@ function occurredAt(p: ParsedNotification, receivedAt: number): number {
 }
 
 /**
- * The category to pre-select: whatever this merchant was filed under last
- * time, else a keyword guess, else nothing. Learning from the ledger rather
+ * The category to pre-select: what one of the user's own rules says, else
+ * whatever this merchant was filed under last time, else a keyword guess,
+ * else nothing. A rule whose category has since been deleted is passed over. Learning from the ledger rather
  * than a separate alias table means a correction made anywhere teaches it.
  */
 export function suggestCategory(
   merchant: string, type: TxnType, txns: Txn[], categories: Category[],
+  rules: CategoryRule[] = [],
 ): string | null {
   const known = new Set(categories.map((c) => c.id));
+  const ruled = matchRule(rules.filter((r) => known.has(r.categoryId)), { merchant, type });
+  if (ruled) return ruled.categoryId;
   const m = merchant.trim().toLowerCase();
   if (m) {
     let latest: Txn | null = null;
@@ -132,6 +137,8 @@ export async function planCaptures(
     existing: PendingCapture[];
     txns: Txn[];
     categories: Category[];
+    /** The user's category rules; consulted before history and the guess. */
+    rules?: CategoryRule[];
     newId: () => string;
   },
 ): Promise<CapturePlan> {
@@ -154,7 +161,7 @@ export async function planCaptures(
     seen.add(fingerprint);
 
     const at = occurredAt(p, receivedAt);
-    const categoryId = suggestCategory(p.merchant, p.type, ctx.txns, ctx.categories);
+    const categoryId = suggestCategory(p.merchant, p.type, ctx.txns, ctx.categories, ctx.rules);
     const reasons: string[] = [];
     if (p.uncategorized) reasons.push('no_merchant');
     if (!categoryId) reasons.push('no_category');
