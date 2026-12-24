@@ -133,6 +133,8 @@ flutter:
     - assets/fonts/AnekLatin-OFL.txt
     - assets/brand/khazana-mark.png
     - assets/brand/khazana-mark-dark.png
+    # Bank logos for wallet cards: bundled, never fetched (assets/banks/CREDITS.txt).
+    - assets/banks/
     - assets/tax_rules.json
     - assets/instrument_master.json
     - assets/fund_portfolios.json

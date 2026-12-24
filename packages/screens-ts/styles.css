@@ -28,6 +28,18 @@
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-float);
 }
+/* A card is a fixed-size object, so its text grows with Text size only up to
+   1.3×: at 1.5× the name, label, chip, balance and number no longer fit its
+   height and the last row is cut off. Two steps, because a custom property
+   cannot refer to itself: the card reads the page's scale, its children use
+   the capped one. */
+.wallet-card {
+  --kz-page-font-scale: var(--font-scale, 1);
+}
+.wallet-card > * {
+  --font-scale: min(var(--kz-page-font-scale), 1.3);
+}
+
 .wallet-card::after {
   content: '';
   position: absolute;

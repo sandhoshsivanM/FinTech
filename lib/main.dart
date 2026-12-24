@@ -28,6 +28,12 @@ Future<void> main() async {
     final text = await rootBundle.loadString('assets/fonts/AnekLatin-OFL.txt');
     yield LicenseEntryWithLineBreaks(const ['Anek Latin'], text);
   });
+  // Where each bundled bank logo came from; Bank of Baroda's is CC BY-SA 4.0,
+  // which requires the credit to travel with it.
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('assets/banks/CREDITS.txt');
+    yield LicenseEntryWithLineBreaks(const ['Bank logos'], text);
+  });
   // The zone wraps everything, including ensureInitialized, because an error
   // thrown during plugin registration is exactly the kind that used to produce
   // a grey screen and no record of why.

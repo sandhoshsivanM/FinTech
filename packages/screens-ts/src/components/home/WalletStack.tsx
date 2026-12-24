@@ -11,25 +11,16 @@ import { ZERO } from '@khazana/domain/money';
 import type { Account } from '@khazana/domain/types';
 import { motion, SPRING_SOFT } from '@khazana/ui/motion';
 import { CardTitle } from '@khazana/ui/Hint';
+import { bankForAccountName } from '@khazana/domain/bankBrand';
+import { BankMark } from './BankMark';
+import { CardArt } from './CardArt';
+import { cardTint, defaultCardArt, type WalletKind } from '@khazana/domain/cardArt';
 
-/**
- * Per account type: a label and a card finish. The card is dark in both
- * themes (like a real one), so these are fixed colours rather than tokens;
- * the accent glow on top keeps them in the user's chosen palette.
- */
-const KIND: Record<string, { label: string; icon: typeof Banknote; finish: string }> = {
-  bank: {
-    label: 'Bank account', icon: Building2,
-    finish: 'linear-gradient(135deg, #1E3A2F 0%, #0F1F18 55%, #0A120E 100%)',
-  },
-  cash: {
-    label: 'Cash', icon: Banknote,
-    finish: 'linear-gradient(135deg, #3A2F1C 0%, #1F190F 55%, #120E08 100%)',
-  },
-  credit_card: {
-    label: 'Credit card', icon: CreditCard,
-    finish: 'linear-gradient(135deg, #2A2547 0%, #17142B 55%, #0D0B1A 100%)',
-  },
+/** Per account type: a label and an icon. The card's surface is CardArt. */
+const KIND: Record<string, { label: string; icon: typeof Banknote }> = {
+  bank: { label: 'Bank account', icon: Building2 },
+  cash: { label: 'Cash', icon: Banknote },
+  credit_card: { label: 'Credit card', icon: CreditCard },
 };
 
 /** Accounts that look like something you carry: bank, cash and credit cards. */
@@ -155,30 +146,30 @@ export function WalletCard({
   // Balances are debit-signed: a credit card in use is negative, i.e. owed.
   const owed = account.type === 'liability';
   const shown = owed ? balance.neg() : balance;
+  // Cash is nobody's bank, whatever its name says.
+  const bank = account.subtype === 'cash' ? null : bankForAccountName(account.name);
+  const kindId: WalletKind = account.subtype === 'credit_card' ? 'credit_card' : account.subtype === 'cash' ? 'cash' : 'bank';
+  const tint = cardTint(kindId, bank);
   return (
     <div
       className="wallet-card h-full p-5 flex flex-col cursor-grab active:cursor-grabbing select-none"
-      style={{ background: kind.finish }}
     >
-      {/* The accent glow, top right, over the type's base finish. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -right-10 -top-16 w-48 h-48 rounded-full opacity-[0.12] blur-2xl"
-        style={{ background: 'var(--accent-glow)' }}
-      />
+      <CardArt art={defaultCardArt(kindId)} tint={tint} letter={bank?.short[0] ?? 'K'} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-semibold fs-15 leading-tight truncate"><T text={account.name} decorative={decorative} /></div>
-          <div className="mt-0.5 flex items-center gap-1.5 fs-10.5 uppercase tracking-[0.14em] text-white/55">
-            <Icon size={12} aria-hidden />
-            <T text={owed ? 'Outstanding' : kind.label} decorative={decorative} />
+          <div className="mt-0.5 flex items-center gap-1.5 fs-10.5 uppercase tracking-[0.14em] text-white/55 whitespace-nowrap">
+            <Icon size={12} className="shrink-0" aria-hidden />
+            {/* One line, always: wrapping pushed the balance off the card. */}
+            <span className="min-w-0 truncate"><T text={owed ? 'Outstanding' : kind.label} decorative={decorative} /></span>
           </div>
         </div>
-        <Wifi size={20} className="shrink-0 rotate-90 text-white/70" aria-hidden />
+        {bank && <BankMark bank={bank} />}
       </div>
 
       <div className="relative mt-3 flex items-center gap-3">
         <Chip />
+        <Wifi size={20} className="shrink-0 rotate-90 text-white/70" aria-hidden />
       </div>
 
       <div className="relative mt-auto">
@@ -192,7 +183,7 @@ export function WalletCard({
             •••• •••• ••••
           </span>
           <span className="flex -space-x-2.5" aria-hidden>
-            <span className="w-6 h-6 rounded-full bg-[var(--accent-glow)] opacity-90" />
+            <span className="w-6 h-6 rounded-full opacity-90" style={{ background: tint.glow }} />
             <span className="w-6 h-6 rounded-full bg-white/45 mix-blend-screen" />
           </span>
         </div>

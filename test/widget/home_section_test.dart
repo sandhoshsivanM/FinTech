@@ -156,6 +156,81 @@ void main() {
     expect(find.text('••••••'), findsWidgets);
   });
 
+  testWidgets('a card shows its bank logo from the bundle; cash shows none', (
+    tester,
+  ) async {
+    Account named(String id, String name, String subtype, String opening) =>
+        Account(
+          id: id,
+          vaultId: 'v1',
+          name: name,
+          type: AccountType.asset,
+          subtype: subtype,
+          openingBalance: Decimal.parse(opening),
+        );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountListProvider.overrideWith(
+            (ref) => Stream.value([
+              named('h', 'HDFC Savings', 'bank', '90000'),
+              named('k', 'Kotak 811', 'bank', '5000'),
+              // Named after a bank, but cash is nobody's bank.
+              named('c', 'SBI cash box', 'cash', '700'),
+            ]),
+          ),
+          postingListProvider.overrideWith((ref) => Stream.value(const [])),
+          liabilityListProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: WalletStack())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // HDFC has a bundled logo; Kotak has none, so it gets the drawn mark.
+    expect(find.byKey(const Key('bank-logo')), findsOneWidget);
+    expect(find.byKey(const Key('bank-fallback')), findsOneWidget);
+    expect(find.text('Kotak'), findsOneWidget);
+  });
+
+  testWidgets('cards fit at the largest system text size', (tester) async {
+    // At 1.5× text the kind label used to wrap and push the balance off the
+    // card; an overflow throws here.
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountListProvider.overrideWith(
+            (ref) => Stream.value([
+              Account(
+                id: 'h',
+                vaultId: 'v1',
+                name: 'HDFC Millennia Credit Card Account',
+                type: AccountType.asset,
+                subtype: 'bank',
+                openingBalance: Decimal.parse('98765432.10'),
+              ),
+            ]),
+          ),
+          postingListProvider.overrideWith((ref) => Stream.value(const [])),
+          liabilityListProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: MaterialApp(
+            home: Scaffold(body: SingleChildScrollView(child: WalletStack())),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('bank-logo')), findsOneWidget);
+  });
+
   group('last 7 days', () {
     List<DayFlow> fortnight() {
       final today = DateTime.now();
