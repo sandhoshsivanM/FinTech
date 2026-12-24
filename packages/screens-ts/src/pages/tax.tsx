@@ -26,6 +26,7 @@ import { holdingView, ASSET_META } from '@khazana/domain/portfolio';
 import { estimatePortfolioTax, TAX_RULES } from '@khazana/domain/tax';
 import { short } from '@khazana/screens/lib/format';
 import { CardTitle } from '@khazana/ui/Hint';
+import { HarvestIdeas } from '@khazana/screens/components/HarvestIdeas';
 
 interface TaxRow {
   id: string;
@@ -174,6 +175,10 @@ export default function TaxPage() {
           </div>
         </StaggerItem>
       )}
+
+      <StaggerItem>
+        <HarvestIdeas holdings={holdings} now={now} />
+      </StaggerItem>
 
       <StaggerItem>
         <section className="card overflow-hidden">

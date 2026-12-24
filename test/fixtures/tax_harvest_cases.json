@@ -1,0 +1,276 @@
+{
+  "_comment": [
+    "Shared cases for packages/domain-ts/src/taxHarvest.ts and",
+    "packages/khazana_domain/lib/services/tax_harvest.dart. Copied byte for byte to",
+    "webapp/src/domain/__fixtures__/tax_harvest_cases.json; both suites check the copy.",
+    "Worked by hand. Rules here are a test table, not the app's live rule set."
+  ],
+  "rules": {
+    "equity_mf": {
+      "stcgRate": 20,
+      "ltcgRate": 12.5,
+      "ltcgThresholdMonths": 12,
+      "ltcgExemption": "125000"
+    },
+    "debt_mf": {
+      "stcgRate": null,
+      "ltcgRate": null,
+      "ltcgThresholdMonths": 24,
+      "ltcgExemption": "0"
+    },
+    "gold_etf": {
+      "stcgRate": null,
+      "ltcgRate": 12.5,
+      "ltcgThresholdMonths": 24,
+      "ltcgExemption": "0"
+    },
+    "crypto": {
+      "stcgRate": 30,
+      "ltcgRate": 30,
+      "ltcgThresholdMonths": 0,
+      "ltcgExemption": "0"
+    },
+    "test_1m": {
+      "stcgRate": 20,
+      "ltcgRate": 10,
+      "ltcgThresholdMonths": 1,
+      "ltcgExemption": "0"
+    }
+  },
+  "cases": [
+    {
+      "name": "a mixed portfolio on 24 Dec 2026",
+      "asOf": "2026-12-24",
+      "horizonDays": 60,
+      "positions": [
+        {
+          "id": "p1",
+          "label": "Nifty 50 fund",
+          "assetType": "equity_mf",
+          "bought": "2026-03-10",
+          "invested": "100000",
+          "current": "88000"
+        },
+        {
+          "id": "p2",
+          "label": "Midcap fund",
+          "assetType": "equity_mf",
+          "bought": "2023-06-01",
+          "invested": "50000",
+          "current": "45000"
+        },
+        {
+          "id": "p3",
+          "label": "Flexi cap fund",
+          "assetType": "equity_mf",
+          "bought": "2022-01-15",
+          "invested": "100000",
+          "current": "190000"
+        },
+        {
+          "id": "p4",
+          "label": "Index fund",
+          "assetType": "equity_mf",
+          "bought": "2024-02-01",
+          "invested": "20000",
+          "current": "80000"
+        },
+        {
+          "id": "p5",
+          "label": "Smallcap fund",
+          "assetType": "equity_mf",
+          "bought": "2026-01-31",
+          "invested": "10000",
+          "current": "12000"
+        },
+        {
+          "id": "p6",
+          "label": "Year-end buy",
+          "assetType": "equity_mf",
+          "bought": "2025-12-31",
+          "invested": "1000",
+          "current": "1100"
+        },
+        {
+          "id": "p8",
+          "label": "Bitcoin",
+          "assetType": "crypto",
+          "bought": "2026-05-01",
+          "invested": "40000",
+          "current": "30000"
+        },
+        {
+          "id": "p9",
+          "label": "Short debt fund",
+          "assetType": "debt_mf",
+          "bought": "2026-06-01",
+          "invested": "30000",
+          "current": "29000"
+        },
+        {
+          "id": "p10",
+          "label": "Bad date",
+          "assetType": "equity_mf",
+          "bought": "2026-13-01",
+          "invested": "100",
+          "current": "50"
+        },
+        {
+          "id": "p11",
+          "label": "Flat",
+          "assetType": "equity_mf",
+          "bought": "2025-01-01",
+          "invested": "500",
+          "current": "500"
+        },
+        {
+          "id": "p12",
+          "label": "Gold ETF",
+          "assetType": "gold_etf",
+          "bought": "2024-12-31",
+          "invested": "5000",
+          "current": "6000"
+        },
+        {
+          "id": "p13",
+          "label": "Unknown asset",
+          "assetType": "foreign_equity",
+          "bought": "2025-01-01",
+          "invested": "100",
+          "current": "10"
+        }
+      ],
+      "expect": {
+        "losses": [
+          {
+            "id": "p1",
+            "label": "Nifty 50 fund",
+            "term": "short_term",
+            "loss": "12000.00"
+          },
+          {
+            "id": "p2",
+            "label": "Midcap fund",
+            "term": "long_term",
+            "loss": "5000.00"
+          },
+          {
+            "id": "p9",
+            "label": "Short debt fund",
+            "term": "short_term",
+            "loss": "1000.00"
+          }
+        ],
+        "shortTermLoss": "13000.00",
+        "longTermLoss": "5000.00",
+        "exempt": [
+          {
+            "allowance": "125000.00",
+            "longTermGain": "150000.00",
+            "bookable": "125000.00",
+            "ids": [
+              "p3",
+              "p4"
+            ]
+          }
+        ],
+        "soon": [
+          {
+            "id": "p12",
+            "label": "Gold ETF",
+            "days": 7,
+            "gain": "1000.00",
+            "taxNow": null,
+            "taxLater": "125.00"
+          },
+          {
+            "id": "p6",
+            "label": "Year-end buy",
+            "days": 7,
+            "gain": "100.00",
+            "taxNow": "20.00",
+            "taxLater": "12.50"
+          },
+          {
+            "id": "p5",
+            "label": "Smallcap fund",
+            "days": 38,
+            "gain": "2000.00",
+            "taxNow": "400.00",
+            "taxLater": "250.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "31 Jan plus a month is 1 Mar, not 28 Feb",
+      "asOf": "2027-02-10",
+      "horizonDays": 60,
+      "positions": [
+        {
+          "id": "c1",
+          "label": "Month-end buy",
+          "assetType": "test_1m",
+          "bought": "2027-01-31",
+          "invested": "100",
+          "current": "150"
+        }
+      ],
+      "expect": {
+        "losses": [],
+        "shortTermLoss": "0.00",
+        "longTermLoss": "0.00",
+        "exempt": [],
+        "soon": [
+          {
+            "id": "c1",
+            "label": "Month-end buy",
+            "days": 19,
+            "gain": "50.00",
+            "taxNow": "10.00",
+            "taxLater": "5.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "gains under the exemption are all bookable; past the horizon is not soon",
+      "asOf": "2026-12-24",
+      "horizonDays": 30,
+      "positions": [
+        {
+          "id": "u1",
+          "label": "Old fund",
+          "assetType": "equity_mf",
+          "bought": "2020-04-01",
+          "invested": "10000",
+          "current": "40000"
+        },
+        {
+          "id": "u2",
+          "label": "New fund",
+          "assetType": "equity_mf",
+          "bought": "2026-01-31",
+          "invested": "1000",
+          "current": "2000"
+        }
+      ],
+      "expect": {
+        "losses": [],
+        "shortTermLoss": "0.00",
+        "longTermLoss": "0.00",
+        "exempt": [
+          {
+            "allowance": "125000.00",
+            "longTermGain": "30000.00",
+            "bookable": "30000.00",
+            "ids": [
+              "u1"
+            ]
+          }
+        ],
+        "soon": []
+      }
+    }
+  ]
+}
