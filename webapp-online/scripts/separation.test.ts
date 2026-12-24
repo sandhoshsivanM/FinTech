@@ -93,7 +93,11 @@ test('shared code makes no request to any other origin', () => {
   });
   expect(hits).toEqual([]);
 
-  // Every absolute URL in the shared screens is a link the user follows (institutions' sites).
+  // Every absolute URL in the shared screens is a link the user follows: institutions' sites, and the
+  // CC BY-SA licence on the Terms page, which the bundled bank logos' credits must link to.
   const urlFiles = sourceFiles(join(repo, 'packages/screens-ts/src')).filter((f) => /https?:\/\/(?!www\.w3\.org)/.test(readFileSync(f, 'utf8')));
-  expect(urlFiles.map((f) => f.slice(repo.length + 1)).sort()).toEqual(['packages/screens-ts/src/lib/institutions.ts']);
+  expect(urlFiles.map((f) => f.slice(repo.length + 1)).sort()).toEqual([
+    'packages/screens-ts/src/lib/institutions.ts',
+    'packages/screens-ts/src/pages/terms.tsx',
+  ]);
 });
