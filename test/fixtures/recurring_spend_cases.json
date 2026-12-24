@@ -1,0 +1,334 @@
+{
+  "_comment": "Shared by webapp/src/domain/recurringSpend.test.ts and test/unit/recurring_spend_test.dart. Dates are local calendar days; entries sit at noon.",
+  "cases": [
+    {
+      "name": "mixed ledger",
+      "now": "2026-12-24",
+      "rules": [
+        {
+          "merchant": "Spotify",
+          "type": "expense"
+        },
+        {
+          "merchant": "Swiggy",
+          "type": "income"
+        }
+      ],
+      "txns": [
+        {
+          "id": "nf0",
+          "date": "2026-09-12",
+          "amount": "649",
+          "merchant": "Netflix",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "nf1",
+          "date": "2026-10-12",
+          "amount": "649",
+          "merchant": "NETFLIX",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "nf2",
+          "date": "2026-11-12",
+          "amount": "649",
+          "merchant": "Netflix",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "nf3",
+          "date": "2026-12-12",
+          "amount": "649",
+          "merchant": "NETFLIX",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "am0",
+          "date": "2026-09-03",
+          "amount": "349",
+          "merchant": "Amazon",
+          "categoryId": "c-shop",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "am1",
+          "date": "2026-09-20",
+          "amount": "1299",
+          "merchant": "Amazon",
+          "categoryId": "c-shop",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "am2",
+          "date": "2026-10-15",
+          "amount": "2210",
+          "merchant": "Amazon",
+          "categoryId": "c-shop",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "am3",
+          "date": "2026-11-02",
+          "amount": "560",
+          "merchant": "Amazon",
+          "categoryId": "c-shop",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "pr0",
+          "date": "2025-12-20",
+          "amount": "1499",
+          "merchant": "Amazon",
+          "categoryId": "c-subs",
+          "accountId": "a-icici"
+        },
+        {
+          "id": "pr1",
+          "date": "2026-12-19",
+          "amount": "1499",
+          "merchant": "Amazon",
+          "categoryId": "c-subs",
+          "accountId": "a-icici"
+        },
+        {
+          "id": "gy0",
+          "date": "2026-06-05",
+          "amount": "1500",
+          "merchant": "Gold Gym",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "gy1",
+          "date": "2026-07-05",
+          "amount": "1500",
+          "merchant": "Gold Gym",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "gy2",
+          "date": "2026-08-05",
+          "amount": "1500",
+          "merchant": "Gold Gym",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "sw0",
+          "date": "2026-12-01",
+          "amount": "249",
+          "merchant": "Swiggy",
+          "categoryId": "c-food",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "sw1",
+          "date": "2026-12-03",
+          "amount": "249",
+          "merchant": "Swiggy",
+          "categoryId": "c-food",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "sw2",
+          "date": "2026-12-10",
+          "amount": "249",
+          "merchant": "Swiggy",
+          "categoryId": "c-food",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "sp0",
+          "date": "2026-10-01",
+          "amount": "119",
+          "merchant": "Spotify",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "sp1",
+          "date": "2026-11-01",
+          "amount": "119",
+          "merchant": "Spotify",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "sp2",
+          "date": "2026-12-01",
+          "amount": "119",
+          "merchant": "Spotify",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "cf0",
+          "date": "2026-08-28",
+          "amount": "999",
+          "merchant": "Cult fit",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "cf1",
+          "date": "2026-09-27",
+          "amount": "999",
+          "merchant": "Cult fit",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "cf2",
+          "date": "2026-11-26",
+          "amount": "999",
+          "merchant": "Cult fit",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "jf0",
+          "date": "2026-10-05",
+          "amount": "999",
+          "merchant": "Jio Fiber",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "jf1",
+          "date": "2026-11-05",
+          "amount": "999",
+          "merchant": "Jio Fiber",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "jf2",
+          "date": "2026-12-05",
+          "amount": "1049",
+          "merchant": "Jio Fiber",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "ia0",
+          "date": "2026-09-30",
+          "amount": "300",
+          "merchant": "Acko insurance",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "ia1",
+          "date": "2026-10-31",
+          "amount": "300",
+          "merchant": "Acko insurance",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc"
+        },
+        {
+          "id": "ia2",
+          "date": "2026-11-30",
+          "amount": "300",
+          "merchant": "Acko insurance",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc"
+        }
+      ],
+      "expect": [
+        {
+          "payerKey": "cult fit",
+          "merchant": "Cult fit",
+          "frequency": "monthly",
+          "typicalAmount": "999",
+          "yearlyCost": "11988",
+          "categoryId": "c-health",
+          "accountId": "a-hdfc",
+          "lastDate": "2026-11-26",
+          "nextDate": "2026-12-26",
+          "txnIds": [
+            "cf0",
+            "cf1",
+            "cf2"
+          ]
+        },
+        {
+          "payerKey": "jio fiber",
+          "merchant": "Jio Fiber",
+          "frequency": "monthly",
+          "typicalAmount": "999",
+          "yearlyCost": "11988",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc",
+          "lastDate": "2026-12-05",
+          "nextDate": "2027-01-05",
+          "txnIds": [
+            "jf0",
+            "jf1",
+            "jf2"
+          ]
+        },
+        {
+          "payerKey": "netflix",
+          "merchant": "NETFLIX",
+          "frequency": "monthly",
+          "typicalAmount": "649",
+          "yearlyCost": "7788",
+          "categoryId": "c-subs",
+          "accountId": "a-hdfc",
+          "lastDate": "2026-12-12",
+          "nextDate": "2027-01-12",
+          "txnIds": [
+            "nf0",
+            "nf1",
+            "nf2",
+            "nf3"
+          ]
+        },
+        {
+          "payerKey": "acko insurance",
+          "merchant": "Acko insurance",
+          "frequency": "monthly",
+          "typicalAmount": "300",
+          "yearlyCost": "3600",
+          "categoryId": "c-bills",
+          "accountId": "a-hdfc",
+          "lastDate": "2026-11-30",
+          "nextDate": "2026-12-30",
+          "txnIds": [
+            "ia0",
+            "ia1",
+            "ia2"
+          ]
+        },
+        {
+          "payerKey": "amazon",
+          "merchant": "Amazon",
+          "frequency": "yearly",
+          "typicalAmount": "1499",
+          "yearlyCost": "1499",
+          "categoryId": "c-subs",
+          "accountId": "a-icici",
+          "lastDate": "2026-12-19",
+          "nextDate": "2027-12-19",
+          "txnIds": [
+            "pr0",
+            "pr1"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty ledger",
+      "now": "2026-12-24",
+      "rules": [],
+      "txns": [],
+      "expect": []
+    }
+  ]
+}

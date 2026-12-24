@@ -8,6 +8,7 @@ import 'package:khazana/data/database/app_database.dart';
 import 'package:khazana/features/accounts/providers/account_providers.dart';
 import 'package:khazana/features/transactions/providers/category_providers.dart';
 import 'package:khazana/features/transactions/providers/recurring_providers.dart';
+import 'package:khazana/features/transactions/providers/recurring_spend_providers.dart';
 import 'package:khazana/features/transactions/screens/recurring_screen.dart';
 import 'package:khazana_domain/entities/category.dart';
 import 'package:khazana_domain/entities/recurring_rule.dart';
@@ -55,6 +56,8 @@ void main() {
       ),
       accountListProvider.overrideWith((ref) => Stream.value(const [])),
       recurringActionsProvider.overrideWith(actions),
+      // Finds from the ledger are covered by found_recurring_test.dart.
+      recurringSpendProvider.overrideWith((ref) => const []),
     ],
     child: const MaterialApp(home: RecurringScreen()),
   );

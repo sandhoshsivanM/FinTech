@@ -72,3 +72,44 @@ describe('Recurring — editing a rule', () => {
     expect(screen.getByText(/Add recurring rule/)).toBeTruthy();
   });
 });
+
+describe('Recurring — found in your spending', () => {
+  const day = 86_400_000;
+  // Three Netflix payments a month apart, the latest ten days ago.
+  const netflix = [70, 40, 10].map((ago, i) => ({
+    id: `nf${i}`, vaultId: 'v', amount: '649', type: 'expense' as const, categoryId: 'c-net',
+    merchant: 'Netflix', date: Date.now() - ago * day, createdAt: 0, accountId: 'a-hdfc',
+  }));
+
+  beforeEach(() => {
+    localStorage.clear();
+    useApp.setState({ txns: netflix } as AppPatch);
+  });
+
+  test('a repeating payment that is not scheduled is offered, with its yearly cost', () => {
+    renderPage();
+    expect(screen.getByText('Found in your spending')).toBeTruthy();
+    expect(screen.getByText('Netflix')).toBeTruthy();
+    expect(screen.getByText(/7,788.*a year/)).toBeTruthy();
+  });
+
+  test('Add to recurring schedules it from the entries, and it leaves the list', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to recurring' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(useApp.getState().recurring.find((r) => r.merchant === 'Netflix')).toMatchObject({
+      amount: '649', type: 'expense', categoryId: 'c-net', frequency: 'monthly', accountId: 'a-hdfc',
+    });
+    await waitFor(() => expect(screen.queryByText('Found in your spending')).toBeNull());
+  });
+
+  test('Not regular hides it and remembers that on this device', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Not regular' }));
+    expect(screen.queryByText('Found in your spending')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('khazana-not-recurring') ?? '[]')).toEqual(['netflix']);
+    cleanup();
+    renderPage();
+    expect(screen.queryByText('Found in your spending')).toBeNull();
+  });
+});
