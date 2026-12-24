@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:khazana_domain/entities/account.dart';
 import 'package:khazana_domain/entities/posting.dart';
 import 'package:khazana_domain/entities/transaction.dart';
+import 'package:khazana_domain/entities/transfer.dart';
 import 'package:khazana_domain/services/account_ledger.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -93,5 +94,44 @@ void main() {
       Posting(id: 'a:cr', vaultId: 'v', entryId: 'a', accountId: 'salary', amount: d('-400')),
     ];
     expect(ledger.allEntriesBalanced(bad), isFalse);
+  });
+
+  group('transfers', () {
+    final bank = acct('bank', AccountType.asset, sub: 'bank', opening: '10000');
+    Transfer tf(String from, String to, String amount) => Transfer(
+          id: 'tf1',
+          vaultId: 'v',
+          amount: d(amount),
+          fromAccountId: from,
+          toAccountId: to,
+          date: DateTime(2026, 12, 24),
+          createdAt: DateTime(2026, 12, 24),
+        );
+
+    test('debits the destination and credits the source, ids as on the web',
+        () {
+      final p = ledger.postingsForTransfer(tf('bank', 'cash', '2000'));
+      expect([for (final x in p) (x.id, x.accountId, x.amount)], [
+        ('tf1:dr', 'cash', d('2000')),
+        ('tf1:cr', 'bank', d('-2000')),
+      ]);
+      expect(ledger.isBalanced(p), isTrue);
+    });
+
+    test('moves the balances and leaves net worth unchanged', () {
+      final p = ledger.postingsForTransfer(tf('bank', 'cash', '2000'));
+      final b = ledger.accountBalances([bank, cash], p);
+      expect(b['bank'], d('8000'));
+      expect(b['cash'], d('2000'));
+      expect(ledger.netWorthFromAccounts([bank, cash], p),
+          ledger.netWorthFromAccounts([bank, cash], const []));
+    });
+
+    test('paying a card bill from the bank lowers both', () {
+      final p = ledger.postingsForTransfer(tf('bank', 'cc', '3000'));
+      final b = ledger.accountBalances([bank, cc], p);
+      expect(b['bank'], d('7000'));
+      expect(b['cc'], d('3000')); // debit-signed: the card owes 3000 less
+    });
   });
 }

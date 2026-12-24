@@ -13,11 +13,8 @@ class _Action {
   final bool primary;
 }
 
-/// The round shortcut buttons under the balance.
-///
-/// Transfer is the web client's third action, but the Flutter ledger has no
-/// transfer transaction yet, so Accounts takes its place rather than offering
-/// a button that cannot do what it says.
+/// The round shortcut buttons under the balance: the same four as the web
+/// client, with Transfer third.
 const _actions = [
   _Action(
     'Expense',
@@ -26,7 +23,7 @@ const _actions = [
     primary: true,
   ),
   _Action('Income', Icons.add_rounded, '${Routes.addTransaction}?type=income'),
-  _Action('Accounts', Icons.account_balance_outlined, Routes.accounts),
+  _Action('Transfer', Icons.swap_horiz_rounded, Routes.addTransfer),
   _Action('Import', Icons.file_download_outlined, Routes.bankImport),
 ];
 

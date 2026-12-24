@@ -3,6 +3,7 @@ import 'package:decimal/decimal.dart';
 import '../entities/account.dart';
 import '../entities/posting.dart';
 import '../entities/transaction.dart';
+import '../entities/transfer.dart';
 
 /// Pure-Dart double-entry ledger math (PRD §3 domain/services — no Flutter
 /// imports; mirrored in packages/domain-ts/src/accountLedger.ts for parity).
@@ -44,6 +45,31 @@ class AccountLedger {
         vaultId: vaultId,
         entryId: entryId,
         accountId: credit,
+        amount: -mag,
+      ),
+    ];
+  }
+
+  /// Balanced postings for a transfer between two of your own accounts.
+  ///
+  /// Debit the destination, credit the source: the twin of the web's
+  /// `postingsForTransfer`, with the same posting ids. Both legs sit on money
+  /// accounts, so they cancel in [netWorthFromAccounts].
+  List<Posting> postingsForTransfer(Transfer t) {
+    final mag = t.amount.abs();
+    return [
+      Posting(
+        id: '${t.id}:dr',
+        vaultId: t.vaultId,
+        entryId: t.id,
+        accountId: t.toAccountId,
+        amount: mag,
+      ),
+      Posting(
+        id: '${t.id}:cr',
+        vaultId: t.vaultId,
+        entryId: t.id,
+        accountId: t.fromAccountId,
         amount: -mag,
       ),
     ];
