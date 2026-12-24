@@ -610,6 +610,12 @@ export interface NetWorthSnapshot {
   healthScore?: number | null;
   /** Share of the score's weight that was tracked that day, 0-100. */
   healthTrackedWeight?: number | null;
+  /**
+   * What the holdings cost, on this day. The time-weighted return reads the
+   * money moved between two days from its change, since the web app keeps no
+   * record of sales. Absent on snapshots written before it was recorded.
+   */
+  invested?: string | null;
 }
 
 export const STORE = {

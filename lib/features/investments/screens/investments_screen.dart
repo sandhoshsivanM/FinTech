@@ -14,6 +14,7 @@ import '../../../core/utils/money_format.dart';
 import 'package:khazana_domain/entities/asset_group.dart';
 import 'package:khazana_domain/services/portfolio_analytics.dart';
 import 'package:khazana_domain/services/tax_rule_engine.dart';
+import 'package:khazana_domain/services/time_weighted_return.dart';
 import '../../../presentation/asset_group_colors.dart';
 import '../../../presentation/app_shell.dart' show isDesktopPlatform;
 import '../../../presentation/data_gate.dart';
@@ -411,6 +412,7 @@ class _StatGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final xirr = ref.watch(portfolioXirrProvider).valueOrNull;
+    final twr = ref.watch(portfolioTwrProvider).valueOrNull;
     final pct = snap.unrealisedPnlPct;
 
     final tiles = <Widget>[
@@ -454,6 +456,19 @@ class _StatGrid extends ConsumerWidget {
         footer: xirr == null ? 'Needs dated lots' : 'Annualised',
       ),
       StatTile(
+        label: 'True return',
+        term: 'twr',
+        value: twr == null ? '—' : _twrText(twr),
+        valueColor: twr == null
+            ? null
+            : (twr.total >= 0 ? context.colors.income : context.colors.expense),
+        footer: twr == null
+            ? 'Builds up from daily snapshots'
+            : twr.annualised != null
+            ? 'Time-weighted, per year'
+            : 'Time-weighted, so far',
+      ),
+      StatTile(
         label: 'Dividends',
         value: Money.format(snap.dividendIncome),
         footer: 'Counted in XIRR',
@@ -462,10 +477,11 @@ class _StatGrid extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final columns = c.maxWidth >= 1000
-            ? 6
+        // Seven tiles: one row when there is room, else rows of four.
+        final columns = c.maxWidth >= 1200
+            ? 7
             : c.maxWidth >= 700
-            ? 3
+            ? 4
             : 2;
         return GridView.count(
           crossAxisCount: columns,
@@ -1238,6 +1254,12 @@ class _CardTitle extends StatelessWidget {
             child: InfoHint.titled(title, help!),
           );
   }
+}
+
+/// "+12.3%": the per-year rate once the span reaches a year, else the total.
+String _twrText(TwrResult r) {
+  final v = r.annualised ?? r.total;
+  return '${v >= 0 ? '+' : '−'}${(v.abs() * 100).toStringAsFixed(1)}%';
 }
 
 String _signed(Decimal v) =>

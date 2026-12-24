@@ -1004,6 +1004,7 @@ export const useApp = create<AppState>((set, get) => ({
       cash: cash.toString(), investments: invest.toString(), liabilities: liab.toString(),
       healthScore: health.score,
       healthTrackedWeight: health.score === null ? null : Math.round(health.trackedWeight),
+      invested: investments.costBasis.toString(),
     };
     await putRecord(key, STORE.snapshot, vaultId, id, snap);
   },

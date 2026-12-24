@@ -325,6 +325,7 @@ export function buildSnapshot(input: {
     cash: cash.toString(), investments: investments.marketValue.toString(), liabilities: liab.toString(),
     healthScore: health.score,
     healthTrackedWeight: health.score === null ? null : Math.round(health.trackedWeight),
+    invested: investments.costBasis.toString(),
   };
 }
 

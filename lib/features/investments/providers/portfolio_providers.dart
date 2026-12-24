@@ -13,6 +13,7 @@ import 'package:khazana_domain/entities/investment_totals.dart';
 import 'package:khazana_domain/entities/portfolio.dart';
 import 'package:khazana_domain/services/instrument_master.dart';
 import 'package:khazana_domain/services/portfolio_analytics.dart';
+import 'package:khazana_domain/services/time_weighted_return.dart';
 import '../data/amfi_nav_provider.dart';
 import '../services/price_refresh_service.dart';
 import '../../settings/providers/fx_providers.dart';
@@ -153,6 +154,33 @@ final portfolioXirrProvider = FutureProvider<double?>((ref) async {
     dividends: divs,
     currentValue: snap.marketValue,
     asOf: DateTime.now(),
+  );
+});
+
+/// Portfolio true (time-weighted) return, or null until there is enough to
+/// measure. Values come from the daily net-worth snapshots, flows from the
+/// recorded trades: a buy is money in at what it cost, a sale money out at
+/// what it netted.
+final portfolioTwrProvider = FutureProvider<TwrResult?>((ref) async {
+  final vaultId = ref.watch(currentVaultIdProvider);
+  final trades = await ref.watch(tradesProvider.future);
+  final snaps = await ref
+      .watch(netWorthSnapshotRepositoryProvider)
+      .getAll(vaultId);
+  return timeWeightedReturn(
+    [
+      for (final s in snaps)
+        Valuation(s.date.millisecondsSinceEpoch, s.investments.toDouble()),
+    ],
+    [
+      for (final t in trades)
+        TwrFlow(
+          t.tradeDate.millisecondsSinceEpoch,
+          t.side == TradeSide.buy
+              ? t.netAmount.toDouble()
+              : -t.netAmount.toDouble(),
+        ),
+    ],
   );
 });
 

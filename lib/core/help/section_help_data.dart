@@ -475,6 +475,10 @@ const Map<String, HelpEntry> kGlossary = {
     'XIRR',
     'Your annualised return, accounting for when each amount went in. Unlike a simple percentage gain, it does not flatter money you invested only recently.',
   ),
+  'twr': HelpEntry(
+    'True return (TWR)',
+    'How the investments themselves performed, with the money you added or took out removed. A big top-up just before a fall pulls XIRR down but not this, so it measures the picks rather than the timing.',
+  ),
   'dayChange': HelpEntry(
     'Today\'s change',
     'What a position gained or lost since the previous close. It needs a live price feed, so where none exists the app shows a dash rather than a guess.',
