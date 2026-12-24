@@ -13,6 +13,8 @@
 /// India" are found before the shorter "Bank of India".
 library;
 
+import 'dart:math' as math;
+
 class BankBrand {
   const BankBrand({
     required this.id,
@@ -36,9 +38,10 @@ class BankBrand {
   /// Asset path of the bundled full-colour logo.
   String get logoAsset => 'assets/banks/$id.png';
 
-  /// The one-colour version printed on a wallet card: every inked part
-  /// white, the logo's light parts see-through, as banks print on cards.
-  String get whiteLogoAsset => 'assets/banks/$id-white.png';
+  /// The copy printed on a wallet card: still in colour, with the white
+  /// background around it see-through and dark parts lightened so they read
+  /// on the card's colour.
+  String get cardLogoAsset => 'assets/banks/$id-card.png';
 }
 
 const Map<String, BankBrand> kBankBrands = {
@@ -163,4 +166,45 @@ BankBrand? bankForAccountName(String name) {
     if (w.contains(' $phrase ')) return kBankBrands[id];
   }
   return null;
+}
+
+/// Width ÷ height of each bundled card logo. The asset test checks these
+/// against the PNG files, so a replaced logo cannot drift from them.
+const Map<String, double> kLogoRatio = {
+  'axis': 3.95,
+  'bob': 2.99,
+  'boi': 2.11,
+  'canara': 5.28,
+  'federal': 6.04,
+  'hdfc': 5.99,
+  'icici': 5.05,
+  'idfc': 2.82,
+  'indusind': 9.54,
+  'paytm': 5.79,
+  'pnb': 2.53,
+  'sbi': 2.93,
+  'union': 4.76,
+  'yes': 2.78,
+};
+
+/// Ink area each card logo gets, in px² (about 90 × 20).
+const double _logoArea = 1800;
+const double _logoMinH = 14;
+const double _logoMaxH = 26;
+const double _logoMaxW = 120;
+
+/// Size of a logo on a wallet card, as (width, height). Sized by area, not
+/// height: at one fixed height a square mark (BOI) looks tiny and a long
+/// wordmark (IndusInd) fills the card. Null when the bank has no bundled
+/// logo. Mirrors `cardLogoSize` in bankBrand.ts.
+({int width, int height})? cardLogoSize(String id) {
+  final r = kLogoRatio[id];
+  if (r == null) return null;
+  var h = math.sqrt(_logoArea / r).clamp(_logoMinH, _logoMaxH).toDouble();
+  var w = h * r;
+  if (w > _logoMaxW) {
+    w = _logoMaxW;
+    h = w / r;
+  }
+  return (width: w.round(), height: h.round());
 }

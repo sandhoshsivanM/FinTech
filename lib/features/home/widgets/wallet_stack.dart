@@ -279,97 +279,109 @@ class _Face extends StatelessWidget {
               letter: bank?.short[0] ?? 'K',
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            data.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
+          // A card is a fixed-size object: its text follows the system text
+          // size only up to 1.3×, past which the rows no longer fit its height.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              data.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Icon(
-                                icon,
-                                size: 12,
-                                color: const Color(0x99FFFFFF),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                data.owed ? 'Outstanding' : label,
-                                style: const TextStyle(
-                                  color: Color(0x99FFFFFF),
-                                  fontSize: 11.5,
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                Icon(
+                                  icon,
+                                  size: 12,
+                                  color: const Color(0x99FFFFFF),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                const SizedBox(width: 5),
+                                // One line, always: wrapping pushed the
+                                // balance off the card.
+                                Flexible(
+                                  child: Text(
+                                    data.owed ? 'Outstanding' : label,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0x99FFFFFF),
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (bank != null) ...[
-                      const SizedBox(width: 10),
-                      _BankMark(bank: bank),
+                      if (bank != null) ...[
+                        const SizedBox(width: 10),
+                        _BankMark(bank: bank),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Row(
-                  children: [
-                    _Chip(),
-                    SizedBox(width: 10),
-                    RotatedBox(
-                      quarterTurns: 1,
-                      child: Icon(
-                        Icons.wifi,
-                        size: 20,
-                        color: Color(0xB3FFFFFF),
+                  ),
+                  const SizedBox(height: 12),
+                  const Row(
+                    children: [
+                      _Chip(),
+                      SizedBox(width: 10),
+                      RotatedBox(
+                        quarterTurns: 1,
+                        child: Icon(
+                          Icons.wifi,
+                          size: 20,
+                          color: Color(0xB3FFFFFF),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      ghost ? '••••••' : Money.format(data.balance),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.5,
+                        height: 1.1,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                  ],
-                ),
-                const Spacer(),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    ghost ? '••••••' : Money.format(data.balance),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                  const SizedBox(height: 4),
+                  // Masked on purpose: the vault holds no card numbers.
+                  const Text(
+                    '•••• •••• ••••',
+                    style: TextStyle(
+                      color: Color(0x8CFFFFFF),
+                      fontSize: 12,
+                      letterSpacing: 2.6,
                     ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                // Masked on purpose: the vault holds no card numbers.
-                const Text(
-                  '•••• •••• ••••',
-                  style: TextStyle(
-                    color: Color(0x8CFFFFFF),
-                    fontSize: 12,
-                    letterSpacing: 2.6,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -378,11 +390,11 @@ class _Face extends StatelessWidget {
   }
 }
 
-/// A bank's logo printed on a wallet card, the way banks print their own:
-/// one colour, white, straight on the card, with the logo's light parts
-/// see-through so the card's colour shows in them. The logo is an asset
-/// bundled with the app (assets/banks/), never a network fetch. A bank with no
-/// bundled logo gets a drawn mark in the same style. Excluded from semantics:
+/// A bank's logo printed straight on a wallet card, in its own colours, with
+/// no white plate: the card copy has the white background around the logo
+/// made see-through. The logo is an asset bundled with the app
+/// (assets/banks/), never a network fetch. A bank with no bundled logo gets a
+/// drawn mark: its initial in a square of the bank's colour. Excluded from semantics:
 /// the account name beside it already says which bank it is.
 class _BankMark extends StatelessWidget {
   const _BankMark({required this.bank});
@@ -391,17 +403,21 @@ class _BankMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sized by area (cardLogoSize), so every bank's logo has the same weight
+    // on the card. A fixed size, like the chip: only the text follows the
+    // text-size setting.
+    final size = bank.hasLogo ? cardLogoSize(bank.id) : null;
     return ExcludeSemantics(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 132, maxHeight: 24),
-        child: bank.hasLogo
+        constraints: const BoxConstraints(maxWidth: 120, maxHeight: 26),
+        child: size != null
             ? Image.asset(
-                bank.whiteLogoAsset,
+                bank.cardLogoAsset,
                 key: const Key('bank-logo'),
-                height: 20,
+                width: size.width.toDouble(),
+                height: size.height.toDouble(),
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.medium,
-                opacity: const AlwaysStoppedAnimation(0.95),
                 // A missing file must never break the card: fall back to the mark.
                 errorBuilder: (_, _, _) => _BankFallback(bank: bank),
               )
@@ -427,7 +443,7 @@ class _BankFallback extends StatelessWidget {
           height: 20,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.white, width: 1.5),
+            color: Color(bank.color),
             borderRadius: BorderRadius.circular(5),
           ),
           child: Text(

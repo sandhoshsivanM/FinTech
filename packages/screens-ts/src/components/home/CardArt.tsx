@@ -205,8 +205,9 @@ export function CardArt({ art, tint, letter = 'K' }: { art: CardArtId; tint: Car
           <span className="absolute -right-5 -top-12 w-44 h-44 rounded-full opacity-85 blur-[36px]" style={{ background: t.a }} />
           <span className="absolute inset-0 bg-white/5" />
           <span
-            className="absolute right-[8%] -top-[14%] font-bold leading-none text-transparent text-[230px]"
-            style={{ WebkitTextStroke: '1.2px rgba(255,255,255,0.22)' }}
+            className="absolute right-[8%] -top-[14%] font-bold leading-none text-transparent"
+            // Artwork, not reading text: a fixed size that Text size leaves alone.
+            style={{ fontSize: 230, WebkitTextStroke: '1.2px rgba(255,255,255,0.22)' }}
           >
             {letter}
           </span>

@@ -100,12 +100,56 @@ export function bankForAccountName(name: string): BankBrand | null {
 }
 
 /**
- * Served path of a bundled logo (webapp/public/banks/). `white` is the
- * one-colour version printed on a wallet card: every inked part white, the
- * logo's light parts see-through, as banks print on their own cards.
+ * Served path of a bundled logo (webapp/public/banks/). `card` is the copy
+ * printed on a wallet card: still in colour, with the white background around
+ * it see-through and dark parts lightened so they read on the card's colour.
  */
-export function bankLogoPath(id: BankId, variant: 'color' | 'white' = 'color'): string {
-  return variant === 'white' ? `/banks/${id}-white.png` : `/banks/${id}.png`;
+export function bankLogoPath(id: BankId, variant: 'color' | 'card' = 'color'): string {
+  return variant === 'card' ? `/banks/${id}-card.png` : `/banks/${id}.png`;
+}
+
+/**
+ * Width ÷ height of each bundled card logo. The asset test checks these
+ * against the PNG files, so a replaced logo cannot drift from them.
+ */
+export const LOGO_RATIO: Partial<Record<BankId, number>> = {
+  axis: 3.95,
+  bob: 2.99,
+  boi: 2.11,
+  canara: 5.28,
+  federal: 6.04,
+  hdfc: 5.99,
+  icici: 5.05,
+  idfc: 2.82,
+  indusind: 9.54,
+  paytm: 5.79,
+  pnb: 2.53,
+  sbi: 2.93,
+  union: 4.76,
+  yes: 2.78,
+};
+
+/** Ink area each card logo gets, in px² (about 90 × 20). */
+const LOGO_AREA = 1800;
+const LOGO_MIN_H = 14;
+const LOGO_MAX_H = 26;
+const LOGO_MAX_W = 120;
+
+/**
+ * Size of a logo on a wallet card. Sized by area, not height: at one fixed
+ * height a square mark (BOI) looks tiny and a long wordmark (IndusInd) fills
+ * the card. Null when the bank has no bundled logo.
+ */
+export function cardLogoSize(id: BankId): { width: number; height: number } | null {
+  const r = LOGO_RATIO[id];
+  if (!r) return null;
+  let h = Math.min(LOGO_MAX_H, Math.max(LOGO_MIN_H, Math.sqrt(LOGO_AREA / r)));
+  let w = h * r;
+  if (w > LOGO_MAX_W) {
+    w = LOGO_MAX_W;
+    h = w / r;
+  }
+  return { width: Math.round(w), height: Math.round(h) };
 }
 
 /** Every bank with a bundled logo, for the asset-drift test. */

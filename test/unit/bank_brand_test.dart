@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:khazana_domain/services/bank_brand.dart';
@@ -41,10 +42,39 @@ void main() {
     for (final b in kBankBrands.values.where((b) => b.hasLogo)) {
       expect(File(b.logoAsset).existsSync(), isTrue, reason: b.logoAsset);
       expect(
-        File(b.whiteLogoAsset).existsSync(),
+        File(b.cardLogoAsset).existsSync(),
         isTrue,
-        reason: b.whiteLogoAsset,
+        reason: b.cardLogoAsset,
       );
     }
+  });
+
+  group('cardLogoSize', () {
+    // Same expectations as the TS twin, so both apps size a logo alike.
+    const cases = {
+      'hdfc': (104, 17),
+      'boi': (55, 26),
+      'indusind': (120, 13),
+      'sbi': (73, 25),
+      'axis': (84, 21),
+    };
+    cases.forEach((id, s) {
+      test('$id is ${s.$1}x${s.$2}', () {
+        expect(cardLogoSize(id), (width: s.$1, height: s.$2));
+      });
+    });
+
+    test('banks without a logo get none', () {
+      expect(cardLogoSize('kotak'), isNull);
+    });
+
+    test('every ratio matches its PNG', () {
+      for (final b in kBankBrands.values.where((b) => b.hasLogo)) {
+        // PNG header: width and height are big-endian at bytes 16 and 20.
+        final d = ByteData.sublistView(File(b.cardLogoAsset).readAsBytesSync());
+        final r = d.getUint32(16) / d.getUint32(20);
+        expect(kLogoRatio[b.id], closeTo(r, 0.006), reason: b.id);
+      }
+    });
   });
 }

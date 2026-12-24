@@ -158,9 +158,10 @@ export function WalletCard({
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-semibold fs-15 leading-tight truncate"><T text={account.name} decorative={decorative} /></div>
-          <div className="mt-0.5 flex items-center gap-1.5 fs-10.5 uppercase tracking-[0.14em] text-white/55">
-            <Icon size={12} aria-hidden />
-            <T text={owed ? 'Outstanding' : kind.label} decorative={decorative} />
+          <div className="mt-0.5 flex items-center gap-1.5 fs-10.5 uppercase tracking-[0.14em] text-white/55 whitespace-nowrap">
+            <Icon size={12} className="shrink-0" aria-hidden />
+            {/* One line, always: wrapping pushed the balance off the card. */}
+            <span className="min-w-0 truncate"><T text={owed ? 'Outstanding' : kind.label} decorative={decorative} /></span>
           </div>
         </div>
         {bank && <BankMark bank={bank} />}
