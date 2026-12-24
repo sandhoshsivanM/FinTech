@@ -193,10 +193,15 @@ class NotificationParser {
   static final _cardRe = RegExp(
       r'\bcard(?: ?(?:no\.?|number|ending(?: (?:in|with))?))? ?(?:[.:#-] ?)?[x*]* ?([0-9]{4})\b');
   static final _maskRe = RegExp(r'\b[x*]{2,}([0-9]{3,6})\b');
-  static final _vpaRe = RegExp(r'[a-z0-9._-]+@[a-z]');
+  // Is there a handle at all? One handle character before the '@' is enough,
+  // and unlike `[..]+@`, it never rescans a long word from every letter.
+  static final _vpaRe = RegExp(r'[a-z0-9._-]@[a-z]');
   // A UPI handle names the payee's app, not the sender's bank: "to abc@okaxis"
   // is not an Axis Bank alert. Removed before the body is searched for a bank.
-  static final _vpaFullRe = RegExp(r'[a-z0-9._-]+@[a-z][a-z0-9]*');
+  // The lookbehind lets a match start only where a handle can begin. Without
+  // it, a long word with no '@' is rescanned from every letter: quadratic.
+  static final _vpaFullRe =
+      RegExp(r'(?<![a-z0-9._-])[a-z0-9._-]+@[a-z][a-z0-9]*');
   // Cards that do not say "credit card": "your slice card", "OneCard XX9876".
   static final _appCardRe =
       RegExp(r'\b(?:slice(?: credit)? card|onecard|uni card|unicard)\b');
@@ -312,7 +317,8 @@ class NotificationParser {
         if (p.senderKeywords.any(s.contains)) return p;
       }
     }
-    final body = lower.replaceAll(_vpaFullRe, ' ');
+    final body =
+        lower.contains('@') ? lower.replaceAll(_vpaFullRe, ' ') : lower;
     for (final p in profiles) {
       if (p.senderKeywords.any((kw) => _hasWord(body, kw))) return p;
     }

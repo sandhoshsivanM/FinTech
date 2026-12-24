@@ -80,6 +80,7 @@ void main() {
           'debited rs 5 ${'to a ' * 390}',
       // The UPI-handle pattern scans for an '@' that never comes.
       'one long word, no @': 'debited rs 5 ${'a' * 1900}',
+      'one long word ending in @': 'debited rs 5 ${'a' * 1900}@b',
       'a bank keyword repeated': 'debited rs 5 ${'simplx ' * 270}',
     };
     for (final e in probes.entries) {

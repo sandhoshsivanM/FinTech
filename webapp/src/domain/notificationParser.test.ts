@@ -79,6 +79,7 @@ describe('notificationParser — hostile input', () => {
     'many merchant keywords, no terminator': `debited rs 5 ${'to a '.repeat(390)}`,
     // The UPI-handle pattern scans for an '@' that never comes.
     'one long word, no @': `debited rs 5 ${'a'.repeat(1900)}`,
+    'one long word ending in @': `debited rs 5 ${'a'.repeat(1900)}@b`,
     'a bank keyword repeated': `debited rs 5 ${'simplx '.repeat(270)}`,
   };
   for (const [name, text] of Object.entries(probes)) {
