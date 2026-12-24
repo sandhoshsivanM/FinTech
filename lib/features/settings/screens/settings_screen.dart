@@ -7,6 +7,7 @@ import '../../../presentation/glass_card.dart';
 import '../../../core/theme/semantic_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:khazana_domain/services/ledger_export.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -150,6 +151,48 @@ class _SettingsBody extends ConsumerWidget {
     } on Exception catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Failed: $e')));
     }
+  }
+
+  /// Asks for the format and says plainly that the file is not encrypted,
+  /// then hands it to the share sheet like the backup.
+  Future<void> _exportLedger(
+    BuildContext context,
+    SettingsActions actions,
+  ) async {
+    final format = await showDialog<LedgerFormat>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Export the ledger?'),
+        content: const Text(
+          'Every entry and opening balance as double-entry plain text, for '
+          'Beancount (Fava) or hledger.\n\n'
+          'The file is not encrypted: anyone who opens it can read every '
+          'entry. Keep it somewhere private.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('export-ledger-hledger'),
+            onPressed: () => Navigator.pop(context, LedgerFormat.hledger),
+            child: const Text('hledger'),
+          ),
+          FilledButton(
+            key: const Key('export-ledger-beancount'),
+            onPressed: () => Navigator.pop(context, LedgerFormat.beancount),
+            child: const Text('Beancount'),
+          ),
+        ],
+      ),
+    );
+    if (format == null || !context.mounted) return;
+    await _run(
+      context,
+      () => actions.exportLedger(format),
+      shareText: '$kAppName ledger (plain text, not encrypted)',
+    );
   }
 
   Future<void> _loadSampleData(BuildContext context, WidgetRef ref) async {
@@ -370,6 +413,13 @@ class _SettingsBody extends ConsumerWidget {
                 actions.exportBackup,
                 shareText: '$kAppName encrypted backup',
               ),
+            ),
+            ListTile(
+              key: const Key('export-ledger'),
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Export ledger as plain text'),
+              subtitle: const Text('Beancount or hledger · not encrypted'),
+              onTap: () => _exportLedger(context, actions),
             ),
             ListTile(
               leading: const Icon(Icons.settings_backup_restore),
