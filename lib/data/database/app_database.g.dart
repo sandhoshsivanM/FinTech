@@ -12216,6 +12216,18 @@ class $SipPlansTable extends SipPlans
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _stepUpEveryMeta =
+      const VerificationMeta('stepUpEvery');
+  @override
+  late final GeneratedColumn<int> stepUpEvery = GeneratedColumn<int>(
+      'step_up_every', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _stepUpCapMeta =
+      const VerificationMeta('stepUpCap');
+  @override
+  late final GeneratedColumn<String> stepUpCap = GeneratedColumn<String>(
+      'step_up_cap', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _remindMeta = const VerificationMeta('remind');
   @override
   late final GeneratedColumn<bool> remind = GeneratedColumn<bool>(
@@ -12251,6 +12263,8 @@ class $SipPlansTable extends SipPlans
         dayOfMonth,
         startDate,
         stepUpPct,
+        stepUpEvery,
+        stepUpCap,
         remind,
         active,
         createdAt
@@ -12317,6 +12331,18 @@ class $SipPlansTable extends SipPlans
           stepUpPct.isAcceptableOrUnknown(
               data['step_up_pct']!, _stepUpPctMeta));
     }
+    if (data.containsKey('step_up_every')) {
+      context.handle(
+          _stepUpEveryMeta,
+          stepUpEvery.isAcceptableOrUnknown(
+              data['step_up_every']!, _stepUpEveryMeta));
+    }
+    if (data.containsKey('step_up_cap')) {
+      context.handle(
+          _stepUpCapMeta,
+          stepUpCap.isAcceptableOrUnknown(
+              data['step_up_cap']!, _stepUpCapMeta));
+    }
     if (data.containsKey('remind')) {
       context.handle(_remindMeta,
           remind.isAcceptableOrUnknown(data['remind']!, _remindMeta));
@@ -12359,6 +12385,10 @@ class $SipPlansTable extends SipPlans
           .read(DriftSqlType.string, data['${effectivePrefix}start_date'])!,
       stepUpPct: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}step_up_pct'])!,
+      stepUpEvery: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}step_up_every']),
+      stepUpCap: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}step_up_cap']),
       remind: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}remind'])!,
       active: attachedDatabase.typeMapping
@@ -12392,6 +12422,12 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
   /// stay the 5th in every timezone.
   final String startDate;
   final int stepUpPct;
+
+  /// Months between step-ups (1, 3, 6, 12). Null = every April, as before v13.
+  final int? stepUpEvery;
+
+  /// The most the instalment steps up to, a decimal string. Null = no cap.
+  final String? stepUpCap;
   final bool remind;
   final bool active;
   final int createdAt;
@@ -12405,6 +12441,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
       required this.dayOfMonth,
       required this.startDate,
       required this.stepUpPct,
+      this.stepUpEvery,
+      this.stepUpCap,
       required this.remind,
       required this.active,
       required this.createdAt});
@@ -12423,6 +12461,12 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
     map['day_of_month'] = Variable<int>(dayOfMonth);
     map['start_date'] = Variable<String>(startDate);
     map['step_up_pct'] = Variable<int>(stepUpPct);
+    if (!nullToAbsent || stepUpEvery != null) {
+      map['step_up_every'] = Variable<int>(stepUpEvery);
+    }
+    if (!nullToAbsent || stepUpCap != null) {
+      map['step_up_cap'] = Variable<String>(stepUpCap);
+    }
     map['remind'] = Variable<bool>(remind);
     map['active'] = Variable<bool>(active);
     map['created_at'] = Variable<int>(createdAt);
@@ -12440,6 +12484,12 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
       dayOfMonth: Value(dayOfMonth),
       startDate: Value(startDate),
       stepUpPct: Value(stepUpPct),
+      stepUpEvery: stepUpEvery == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stepUpEvery),
+      stepUpCap: stepUpCap == null && nullToAbsent
+          ? const Value.absent()
+          : Value(stepUpCap),
       remind: Value(remind),
       active: Value(active),
       createdAt: Value(createdAt),
@@ -12459,6 +12509,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
       dayOfMonth: serializer.fromJson<int>(json['dayOfMonth']),
       startDate: serializer.fromJson<String>(json['startDate']),
       stepUpPct: serializer.fromJson<int>(json['stepUpPct']),
+      stepUpEvery: serializer.fromJson<int?>(json['stepUpEvery']),
+      stepUpCap: serializer.fromJson<String?>(json['stepUpCap']),
       remind: serializer.fromJson<bool>(json['remind']),
       active: serializer.fromJson<bool>(json['active']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -12477,6 +12529,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
       'dayOfMonth': serializer.toJson<int>(dayOfMonth),
       'startDate': serializer.toJson<String>(startDate),
       'stepUpPct': serializer.toJson<int>(stepUpPct),
+      'stepUpEvery': serializer.toJson<int?>(stepUpEvery),
+      'stepUpCap': serializer.toJson<String?>(stepUpCap),
       'remind': serializer.toJson<bool>(remind),
       'active': serializer.toJson<bool>(active),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -12493,6 +12547,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
           int? dayOfMonth,
           String? startDate,
           int? stepUpPct,
+          Value<int?> stepUpEvery = const Value.absent(),
+          Value<String?> stepUpCap = const Value.absent(),
           bool? remind,
           bool? active,
           int? createdAt}) =>
@@ -12506,6 +12562,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
         dayOfMonth: dayOfMonth ?? this.dayOfMonth,
         startDate: startDate ?? this.startDate,
         stepUpPct: stepUpPct ?? this.stepUpPct,
+        stepUpEvery: stepUpEvery.present ? stepUpEvery.value : this.stepUpEvery,
+        stepUpCap: stepUpCap.present ? stepUpCap.value : this.stepUpCap,
         remind: remind ?? this.remind,
         active: active ?? this.active,
         createdAt: createdAt ?? this.createdAt,
@@ -12524,6 +12582,9 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
           data.dayOfMonth.present ? data.dayOfMonth.value : this.dayOfMonth,
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       stepUpPct: data.stepUpPct.present ? data.stepUpPct.value : this.stepUpPct,
+      stepUpEvery:
+          data.stepUpEvery.present ? data.stepUpEvery.value : this.stepUpEvery,
+      stepUpCap: data.stepUpCap.present ? data.stepUpCap.value : this.stepUpCap,
       remind: data.remind.present ? data.remind.value : this.remind,
       active: data.active.present ? data.active.value : this.active,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -12542,6 +12603,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
           ..write('dayOfMonth: $dayOfMonth, ')
           ..write('startDate: $startDate, ')
           ..write('stepUpPct: $stepUpPct, ')
+          ..write('stepUpEvery: $stepUpEvery, ')
+          ..write('stepUpCap: $stepUpCap, ')
           ..write('remind: $remind, ')
           ..write('active: $active, ')
           ..write('createdAt: $createdAt')
@@ -12550,8 +12613,21 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, vaultId, instrumentId, name, assetType,
-      amount, dayOfMonth, startDate, stepUpPct, remind, active, createdAt);
+  int get hashCode => Object.hash(
+      id,
+      vaultId,
+      instrumentId,
+      name,
+      assetType,
+      amount,
+      dayOfMonth,
+      startDate,
+      stepUpPct,
+      stepUpEvery,
+      stepUpCap,
+      remind,
+      active,
+      createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -12565,6 +12641,8 @@ class SipPlanRow extends DataClass implements Insertable<SipPlanRow> {
           other.dayOfMonth == this.dayOfMonth &&
           other.startDate == this.startDate &&
           other.stepUpPct == this.stepUpPct &&
+          other.stepUpEvery == this.stepUpEvery &&
+          other.stepUpCap == this.stepUpCap &&
           other.remind == this.remind &&
           other.active == this.active &&
           other.createdAt == this.createdAt);
@@ -12580,6 +12658,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
   final Value<int> dayOfMonth;
   final Value<String> startDate;
   final Value<int> stepUpPct;
+  final Value<int?> stepUpEvery;
+  final Value<String?> stepUpCap;
   final Value<bool> remind;
   final Value<bool> active;
   final Value<int> createdAt;
@@ -12594,6 +12674,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
     this.dayOfMonth = const Value.absent(),
     this.startDate = const Value.absent(),
     this.stepUpPct = const Value.absent(),
+    this.stepUpEvery = const Value.absent(),
+    this.stepUpCap = const Value.absent(),
     this.remind = const Value.absent(),
     this.active = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -12609,6 +12691,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
     required int dayOfMonth,
     required String startDate,
     this.stepUpPct = const Value.absent(),
+    this.stepUpEvery = const Value.absent(),
+    this.stepUpCap = const Value.absent(),
     this.remind = const Value.absent(),
     this.active = const Value.absent(),
     required int createdAt,
@@ -12632,6 +12716,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
     Expression<int>? dayOfMonth,
     Expression<String>? startDate,
     Expression<int>? stepUpPct,
+    Expression<int>? stepUpEvery,
+    Expression<String>? stepUpCap,
     Expression<bool>? remind,
     Expression<bool>? active,
     Expression<int>? createdAt,
@@ -12647,6 +12733,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
       if (dayOfMonth != null) 'day_of_month': dayOfMonth,
       if (startDate != null) 'start_date': startDate,
       if (stepUpPct != null) 'step_up_pct': stepUpPct,
+      if (stepUpEvery != null) 'step_up_every': stepUpEvery,
+      if (stepUpCap != null) 'step_up_cap': stepUpCap,
       if (remind != null) 'remind': remind,
       if (active != null) 'active': active,
       if (createdAt != null) 'created_at': createdAt,
@@ -12664,6 +12752,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
       Value<int>? dayOfMonth,
       Value<String>? startDate,
       Value<int>? stepUpPct,
+      Value<int?>? stepUpEvery,
+      Value<String?>? stepUpCap,
       Value<bool>? remind,
       Value<bool>? active,
       Value<int>? createdAt,
@@ -12678,6 +12768,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
       dayOfMonth: dayOfMonth ?? this.dayOfMonth,
       startDate: startDate ?? this.startDate,
       stepUpPct: stepUpPct ?? this.stepUpPct,
+      stepUpEvery: stepUpEvery ?? this.stepUpEvery,
+      stepUpCap: stepUpCap ?? this.stepUpCap,
       remind: remind ?? this.remind,
       active: active ?? this.active,
       createdAt: createdAt ?? this.createdAt,
@@ -12716,6 +12808,12 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
     if (stepUpPct.present) {
       map['step_up_pct'] = Variable<int>(stepUpPct.value);
     }
+    if (stepUpEvery.present) {
+      map['step_up_every'] = Variable<int>(stepUpEvery.value);
+    }
+    if (stepUpCap.present) {
+      map['step_up_cap'] = Variable<String>(stepUpCap.value);
+    }
     if (remind.present) {
       map['remind'] = Variable<bool>(remind.value);
     }
@@ -12743,6 +12841,8 @@ class SipPlansCompanion extends UpdateCompanion<SipPlanRow> {
           ..write('dayOfMonth: $dayOfMonth, ')
           ..write('startDate: $startDate, ')
           ..write('stepUpPct: $stepUpPct, ')
+          ..write('stepUpEvery: $stepUpEvery, ')
+          ..write('stepUpCap: $stepUpCap, ')
           ..write('remind: $remind, ')
           ..write('active: $active, ')
           ..write('createdAt: $createdAt, ')
@@ -21809,6 +21909,8 @@ typedef $$SipPlansTableCreateCompanionBuilder = SipPlansCompanion Function({
   required int dayOfMonth,
   required String startDate,
   Value<int> stepUpPct,
+  Value<int?> stepUpEvery,
+  Value<String?> stepUpCap,
   Value<bool> remind,
   Value<bool> active,
   required int createdAt,
@@ -21824,6 +21926,8 @@ typedef $$SipPlansTableUpdateCompanionBuilder = SipPlansCompanion Function({
   Value<int> dayOfMonth,
   Value<String> startDate,
   Value<int> stepUpPct,
+  Value<int?> stepUpEvery,
+  Value<String?> stepUpCap,
   Value<bool> remind,
   Value<bool> active,
   Value<int> createdAt,
@@ -21898,6 +22002,12 @@ class $$SipPlansTableFilterComposer
 
   ColumnFilters<int> get stepUpPct => $composableBuilder(
       column: $table.stepUpPct, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get stepUpEvery => $composableBuilder(
+      column: $table.stepUpEvery, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get stepUpCap => $composableBuilder(
+      column: $table.stepUpCap, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get remind => $composableBuilder(
       column: $table.remind, builder: (column) => ColumnFilters(column));
@@ -21983,6 +22093,12 @@ class $$SipPlansTableOrderingComposer
   ColumnOrderings<int> get stepUpPct => $composableBuilder(
       column: $table.stepUpPct, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get stepUpEvery => $composableBuilder(
+      column: $table.stepUpEvery, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get stepUpCap => $composableBuilder(
+      column: $table.stepUpCap, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get remind => $composableBuilder(
       column: $table.remind, builder: (column) => ColumnOrderings(column));
 
@@ -22045,6 +22161,12 @@ class $$SipPlansTableAnnotationComposer
 
   GeneratedColumn<int> get stepUpPct =>
       $composableBuilder(column: $table.stepUpPct, builder: (column) => column);
+
+  GeneratedColumn<int> get stepUpEvery => $composableBuilder(
+      column: $table.stepUpEvery, builder: (column) => column);
+
+  GeneratedColumn<String> get stepUpCap =>
+      $composableBuilder(column: $table.stepUpCap, builder: (column) => column);
 
   GeneratedColumn<bool> get remind =>
       $composableBuilder(column: $table.remind, builder: (column) => column);
@@ -22129,6 +22251,8 @@ class $$SipPlansTableTableManager extends RootTableManager<
             Value<int> dayOfMonth = const Value.absent(),
             Value<String> startDate = const Value.absent(),
             Value<int> stepUpPct = const Value.absent(),
+            Value<int?> stepUpEvery = const Value.absent(),
+            Value<String?> stepUpCap = const Value.absent(),
             Value<bool> remind = const Value.absent(),
             Value<bool> active = const Value.absent(),
             Value<int> createdAt = const Value.absent(),
@@ -22144,6 +22268,8 @@ class $$SipPlansTableTableManager extends RootTableManager<
             dayOfMonth: dayOfMonth,
             startDate: startDate,
             stepUpPct: stepUpPct,
+            stepUpEvery: stepUpEvery,
+            stepUpCap: stepUpCap,
             remind: remind,
             active: active,
             createdAt: createdAt,
@@ -22159,6 +22285,8 @@ class $$SipPlansTableTableManager extends RootTableManager<
             required int dayOfMonth,
             required String startDate,
             Value<int> stepUpPct = const Value.absent(),
+            Value<int?> stepUpEvery = const Value.absent(),
+            Value<String?> stepUpCap = const Value.absent(),
             Value<bool> remind = const Value.absent(),
             Value<bool> active = const Value.absent(),
             required int createdAt,
@@ -22174,6 +22302,8 @@ class $$SipPlansTableTableManager extends RootTableManager<
             dayOfMonth: dayOfMonth,
             startDate: startDate,
             stepUpPct: stepUpPct,
+            stepUpEvery: stepUpEvery,
+            stepUpCap: stepUpCap,
             remind: remind,
             active: active,
             createdAt: createdAt,

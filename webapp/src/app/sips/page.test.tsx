@@ -84,11 +84,39 @@ describe('SIPs', () => {
     renderPage();
     fireEvent.click(screen.getAllByRole('button', { name: /Add SIP/ })[0]);
     fireEvent.change(screen.getByPlaceholderText('5000'), { target: { value: '5000' } });
-    fireEvent.click(screen.getByRole('switch', { name: 'Yearly step-up' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Step-up' }));
     fireEvent.click(screen.getByRole('radio', { name: '15%' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save SIP' }));
     await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
-    expect(useApp.getState().sipPlans[0]).toMatchObject({ holdingId: 'h', amount: '5000', stepUpPct: 15, active: true, assetType: 'equity_mf' });
+    // A new plan steps up once a year from its own start, not each April.
+    expect(useApp.getState().sipPlans[0]).toMatchObject({
+      holdingId: 'h', amount: '5000', stepUpPct: 15, stepUpEvery: 12, stepUpCap: null, active: true, assetType: 'equity_mf',
+    });
+  });
+
+  test('a step-up every 3 months with a cap, and the preview says what it comes to', async () => {
+    useApp.setState({ sipPlans: [] } as AppPatch);
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: /Add SIP/ })[0]);
+    fireEvent.change(screen.getByPlaceholderText('5000'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Step-up' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Every 3 months' }));
+    fireEvent.change(screen.getByPlaceholderText('No limit'), { target: { value: '1300' } });
+    // 1000 → 1100 → 1210 → 1331, held at 1300 by the fourth quarter.
+    expect(screen.getByText(/Starts at ₹1,000; a year later it is ₹1,300\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save SIP' }));
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(useApp.getState().sipPlans[0]).toMatchObject({ amount: '1000', stepUpPct: 10, stepUpEvery: 3, stepUpCap: '1300' });
+  });
+
+  test('turning the step-up off saves no interval or cap', async () => {
+    useApp.setState({ sipPlans: [] } as AppPatch);
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: /Add SIP/ })[0]);
+    fireEvent.change(screen.getByPlaceholderText('5000'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save SIP' }));
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(useApp.getState().sipPlans[0]).toMatchObject({ stepUpPct: 0, stepUpEvery: null, stepUpCap: null });
   });
 });
 

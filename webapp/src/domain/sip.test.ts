@@ -23,6 +23,7 @@ describe('sip fixture', () => {
       switch (q.fn) {
         case 'occurrences': return expect(sip.occurrences(P(q.plan), q.from, q.to)).toEqual(q.expect);
         case 'amountOn': return expect(sip.amountOn(P(q.plan), q.on).toFixed()).toBe(q.expect);
+        case 'firstDue': return expect(sip.firstDue(P(q.plan))).toBe(q.expect);
         case 'pendingDue': return expect(sip.pendingDue(P(q.plan), inst, q.today)).toEqual(q.expect);
         case 'nextDue': return expect(sip.nextDue(P(q.plan), q.today)).toBe(q.expect);
         case 'monthlyTotal': return expect(sip.monthlyTotal(plans, q.today).toFixed()).toBe(q.expect);
@@ -40,6 +41,18 @@ describe('sip fixture', () => {
       }
     });
   }
+});
+
+test('step-up labels say how often', () => {
+  expect(sip.stepUpLabel({ stepUpPct: 0, stepUpEvery: 3 })).toBe('');
+  expect(sip.stepUpLabel({ stepUpPct: 10, stepUpEvery: 1 })).toBe('+10% every month');
+  expect(sip.stepUpLabel({ stepUpPct: 10, stepUpEvery: 6 })).toBe('+10% every 6 months');
+  expect(sip.stepUpLabel({ stepUpPct: 10 })).toBe('+10% each April');
+});
+
+test('a cap below the first amount never lowers it', () => {
+  const p = { ...P('monthly'), stepUpCap: '500' };
+  expect(sip.amountOn(p, '2027-06-10').toFixed()).toBe('1000');
 });
 
 test('a NAV of zero is refused rather than dividing by it', () => {

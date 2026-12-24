@@ -560,7 +560,8 @@ class _PlanTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final group = AssetGroup.of(plan.assetType).label;
-    final step = plan.stepUpPct > 0 ? ' · +${plan.stepUpPct}% each April' : '';
+    final label = stepUpLabel(plan);
+    final step = label.isEmpty ? '' : ' · $label';
     final amount = amountOn(
       plan,
       next ?? (today < plan.startDate ? plan.startDate : today),

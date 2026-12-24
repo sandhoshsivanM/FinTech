@@ -44,6 +44,23 @@ void main() {
     expect(got.active, isTrue);
   });
 
+  test('the step-up interval and cap round-trip, and clear back to none',
+      () async {
+    await sips.savePlan(plan.copyWith(
+      stepUpPct: 10,
+      stepUpEvery: () => 3,
+      stepUpCap: () => Decimal.parse('12500'),
+    ));
+    var got = (await sips.plans('v1')).single;
+    expect(got.stepUpEvery, 3);
+    expect(got.stepUpCap, Decimal.parse('12500'));
+
+    await sips.savePlan(got.copyWith(stepUpEvery: () => null, stepUpCap: () => null));
+    got = (await sips.plans('v1')).single;
+    expect(got.stepUpEvery, isNull);
+    expect(got.stepUpCap, isNull);
+  });
+
   test('Mark done records a reviewed buy and its instalment; Undo removes both',
       () async {
     final i = await sips.markDone(

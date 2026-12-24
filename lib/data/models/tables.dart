@@ -637,6 +637,12 @@ class SipPlans extends Table {
   /// stay the 5th in every timezone.
   TextColumn get startDate => text()();
   IntColumn get stepUpPct => integer().withDefault(const Constant(0))();
+
+  /// Months between step-ups (1, 3, 6, 12). Null = every April, as before v13.
+  IntColumn get stepUpEvery => integer().nullable()();
+
+  /// The most the instalment steps up to, a decimal string. Null = no cap.
+  TextColumn get stepUpCap => text().nullable()();
   BoolColumn get remind => boolean().withDefault(const Constant(true))();
   BoolColumn get active => boolean().withDefault(const Constant(true))();
   IntColumn get createdAt => integer()();

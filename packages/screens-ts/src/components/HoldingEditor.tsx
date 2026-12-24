@@ -21,6 +21,14 @@ import { isFixedIncome, PAYOUT_LABEL } from '@khazana/domain/fixedIncome';
 import { CURRENCIES } from '@khazana/domain/currency';
 import { Combobox } from '@khazana/screens/components/Combobox';
 import { useConfirm } from '@khazana/screens/components/Confirm';
+import { Toggle } from '@khazana/ui/ui';
+import { addDays, isoOf, type SipPlan } from '@khazana/domain/sip';
+import {
+  SipPlanFields, blankSipFields, planFieldsOf, sipFieldsValid, type SipFields,
+} from '@khazana/screens/components/SipPlanFields';
+
+/** Fund types a SIP is offered for, right in the add form. */
+const SIP_TYPES: AssetType[] = ['equity_mf', 'debt_mf'];
 
 const BLANK = {
   symbol: '', name: '', exchange: 'NSE', quantity: '', avgCost: '', lastPrice: '', previousClose: '',
@@ -36,6 +44,7 @@ export function HoldingForm({ editing, onDone }: { editing?: Holding | null; onD
   const put = useApp((s) => s.put);
   const del = useApp((s) => s.del);
   const vaultId = useApp((s) => s.vaultId);
+  const profileId = useApp((s) => s.activeProfileId);
   const confirm = useConfirm();
 
   const [f, setF] = useState(() => (editing ? {
@@ -74,19 +83,44 @@ export function HoldingForm({ editing, onDone }: { editing?: Holding | null; onD
   // noise, and leaving the fields off entirely is what made the return ₹0.
   const fixedIncome = isFixedIncome(f.assetType);
 
-  const valid = f.symbol.trim() && parseFloat(f.quantity) > 0 && parseFloat(f.avgCost) >= 0;
+  // A fund bought by SIP is set up here in one go: the units already bought
+  // above, and the plan for the months ahead. Only when adding; an existing
+  // fund's SIP is edited on the SIPs page.
+  const fund = SIP_TYPES.includes(f.assetType);
+  const [sipOn, setSipOn] = useState(false);
+  const [sip, setSip] = useState<SipFields>(blankSipFields);
+  const [sipStartTouched, setSipStartTouched] = useState(false);
+  const offerSip = !editing && fund;
+  // The units above already include the instalment bought on the purchase
+  // date, so the plan is due from the next one: never ask for it twice.
+  const sipDefaults = (purchase: string): Partial<SipFields> => {
+    const bought = purchase || isoOf(new Date());
+    return { startDate: addDays(bought, 1), dayOfMonth: Number(bought.slice(8, 10)) > 28 ? 31 : Number(bought.slice(8, 10)) };
+  };
+  const setPurchase = (firstPurchaseDate: string) => {
+    setF({ ...f, firstPurchaseDate });
+    if (!sipStartTouched) setSip((s) => ({ ...s, ...sipDefaults(firstPurchaseDate) }));
+  };
+  const turnSip = (on: boolean) => {
+    setSipOn(on);
+    if (on && !sipStartTouched) setSip((s) => ({ ...s, ...sipDefaults(f.firstPurchaseDate) }));
+  };
+
+  const valid = f.symbol.trim() && parseFloat(f.quantity) > 0 && parseFloat(f.avgCost) >= 0
+    && !(offerSip && sipOn && !sipFieldsValid(sip));
 
   const save = async () => {
     if (!valid) return;
     const nextPrice = f.lastPrice ? String(parseFloat(f.lastPrice)) : null;
     const priceChanged = nextPrice !== (editing?.lastPrice ?? null);
+    const holdingId = editing?.id ?? uid();
     await put(STORE.holding, {
       // Spread first so fields this form does not surface — sector, country,
       // marketCapBand, priceAsOf — survive an edit. Writing a bare literal here
       // used to wipe them, which quietly disarmed the day-change column every
       // time a position was touched.
       ...(editing ?? {}),
-      id: editing?.id ?? uid(),
+      id: holdingId,
       vaultId,
       symbol: f.symbol.trim().toUpperCase(),
       name: f.name.trim() || null,
@@ -124,6 +158,14 @@ export function HoldingForm({ editing, onDone }: { editing?: Holding | null; onD
       fxRateAtPurchase: f.currency !== 'INR' && f.fxRateAtPurchase.trim()
         ? f.fxRateAtPurchase.trim() : null,
     } as unknown as Holding & { id: string } & Record<string, unknown>);
+    if (offerSip && sipOn) {
+      const plan: SipPlan = {
+        id: uid(), vaultId, profileId, holdingId,
+        name: f.name.trim() || f.symbol.trim().toUpperCase(), assetType: f.assetType,
+        ...planFieldsOf(sip), remind: true, active: true, createdAt: Date.now(),
+      };
+      await put(STORE.sipPlan, plan as unknown as SipPlan & Record<string, unknown>);
+    }
     onDone();
   };
 
@@ -170,16 +212,18 @@ export function HoldingForm({ editing, onDone }: { editing?: Holding | null; onD
             </button>
           )}
         </Field>
-        <Field label="Quantity"><NumberInput value={f.quantity} onChange={(v) => setF({ ...f, quantity: v })} placeholder="100" /></Field>
-        <Field label="Average cost"><NumberInput value={f.avgCost} onChange={(v) => setF({ ...f, avgCost: v })} placeholder="2118.40" /></Field>
+        {/* Fund houses allot units to 3 decimals and quote NAV to 4: rounding
+            either to paise-style 2 places loses real units. */}
+        <Field label={fund ? 'Units' : 'Quantity'}><NumberInput value={f.quantity} onChange={(v) => setF({ ...f, quantity: v })} placeholder="100" decimals={fund ? 3 : undefined} /></Field>
+        <Field label={fund ? 'Average NAV' : 'Average cost'}><NumberInput value={f.avgCost} onChange={(v) => setF({ ...f, avgCost: v })} placeholder="2118.40" decimals={fund ? 4 : undefined} /></Field>
         <Field label="Last price" hint="Blank values the position at cost">
-          <NumberInput value={f.lastPrice} onChange={(v) => setF({ ...f, lastPrice: v })} placeholder="2645.00" />
+          <NumberInput value={f.lastPrice} onChange={(v) => setF({ ...f, lastPrice: v })} placeholder="2645.00" decimals={fund ? 4 : undefined} />
         </Field>
         <Field label="Previous close" hint="Yesterday's close — enables Today's P&L">
           <NumberInput value={f.previousClose} onChange={(v) => setF({ ...f, previousClose: v })} placeholder="2631.75" />
         </Field>
         <Field label="First purchase" hint="Needed for XIRR and capital-gains type">
-          <DateInput value={f.firstPurchaseDate} onChange={(firstPurchaseDate) => setF({ ...f, firstPurchaseDate })} />
+          <DateInput value={f.firstPurchaseDate} onChange={setPurchase} />
         </Field>
         {/* Classification overrides. Blank falls back to the bundled instrument
             master; these exist for what the master does not cover — ETFs,
@@ -237,8 +281,32 @@ export function HoldingForm({ editing, onDone }: { editing?: Holding | null; onD
         </p>
       )}
 
+      {offerSip && (
+        <section aria-label="SIP" className="mt-5 pt-5 border-t border-[var(--line)]">
+          <div className="flex flex-wrap items-center gap-3">
+            <Toggle on={sipOn} onChange={turnSip} label="I invest in this by SIP" />
+            <span className="text-sm">I invest in this by SIP <span className="text-muted">· set up the monthly plan here too</span></span>
+          </div>
+          {sipOn && (
+            <div className="mt-4">
+              <SipPlanFields
+                value={sip}
+                onChange={(next) => {
+                  if (next.startDate !== sip.startDate) setSipStartTouched(true);
+                  setSip(next);
+                }}
+              />
+              <p className="mt-3 fs-12 text-muted leading-relaxed">
+                The units above are what you already own, so the SIP is due from the next date after your
+                purchase. Each SIP date, tap Mark done on the SIPs page to add that month&apos;s units.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
       <div className="flex gap-2 mt-5 flex-wrap">
-        <Button onClick={() => void save()} disabled={!valid}>{editing ? 'Save changes' : 'Add holding'}</Button>
+        <Button onClick={() => void save()} disabled={!valid}>{editing ? 'Save changes' : offerSip && sipOn ? 'Add holding and SIP' : 'Add holding'}</Button>
         <Button variant="ghost" onClick={onDone}>Cancel</Button>
         {editing && (
           <Button variant="danger" className="ml-auto" onClick={() => void remove()}>

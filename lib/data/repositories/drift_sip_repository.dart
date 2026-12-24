@@ -69,6 +69,8 @@ class DriftSipRepository {
       dayOfMonth: p.dayOfMonth,
       startDate: p.startDate.iso,
       stepUpPct: Value(p.stepUpPct),
+      stepUpEvery: Value(p.stepUpEvery),
+      stepUpCap: Value(p.stepUpCap?.toString()),
       remind: Value(p.remind),
       active: Value(p.active),
       createdAt: DateTime.now().millisecondsSinceEpoch,
@@ -90,6 +92,8 @@ class DriftSipRepository {
       dayOfMonth: r.dayOfMonth,
       startDate: CalendarDate.parse(r.startDate),
       stepUpPct: r.stepUpPct,
+      stepUpEvery: r.stepUpEvery,
+      stepUpCap: r.stepUpCap == null ? null : Decimal.tryParse(r.stepUpCap!),
       remind: r.remind,
       active: r.active,
     );

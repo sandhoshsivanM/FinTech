@@ -2,7 +2,8 @@
   "_comment": [
     "Shared parity cases for the SIP schedule. Dates are YYYY-MM-DD calendar dates.",
     "Loaded by test/unit/sip_schedule_test.dart and webapp/src/domain/sip.test.ts; the __fixtures__ copy must stay byte-identical.",
-    "The step-up lands every 1 April after the start date."
+    "The step-up lands every 1 April after the start date.",
+    "Step-up every N months counts from the first instalment; plans without stepUpEvery step up each April. The four step-up-interval plans are paused so monthlyTotal and sipMix are unchanged."
   ],
   "plans": [
     {
@@ -48,6 +49,47 @@
       "dayOfMonth": 10,
       "startDate": "2025-05-10",
       "stepUpPct": 0,
+      "active": false
+    },
+    {
+      "id": "monthly",
+      "assetType": "equity_mf",
+      "amount": "1000",
+      "dayOfMonth": 10,
+      "startDate": "2026-12-10",
+      "stepUpPct": 10,
+      "stepUpEvery": 1,
+      "active": false
+    },
+    {
+      "id": "quarterly",
+      "assetType": "equity_mf",
+      "amount": "2000",
+      "dayOfMonth": 5,
+      "startDate": "2026-12-20",
+      "stepUpPct": 10,
+      "stepUpEvery": 3,
+      "stepUpCap": "2500",
+      "active": false
+    },
+    {
+      "id": "halfyear",
+      "assetType": "equity_mf",
+      "amount": "5000",
+      "dayOfMonth": 31,
+      "startDate": "2027-01-31",
+      "stepUpPct": 5,
+      "stepUpEvery": 6,
+      "active": false
+    },
+    {
+      "id": "anniversary",
+      "assetType": "equity_mf",
+      "amount": "3000",
+      "dayOfMonth": 15,
+      "startDate": "2026-12-15",
+      "stepUpPct": 10,
+      "stepUpEvery": 12,
       "active": false
     }
   ],
@@ -261,6 +303,112 @@
         ],
         "warning": "equity"
       }
+    },
+    {
+      "fn": "amountOn",
+      "plan": "monthly",
+      "on": "2026-12-10",
+      "expect": "1000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "monthly",
+      "on": "2027-01-09",
+      "expect": "1000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "monthly",
+      "on": "2027-01-10",
+      "expect": "1100"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "monthly",
+      "on": "2027-03-10",
+      "expect": "1331"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "quarterly",
+      "on": "2027-01-05",
+      "expect": "2000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "quarterly",
+      "on": "2027-04-04",
+      "expect": "2000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "quarterly",
+      "on": "2027-04-05",
+      "expect": "2200"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "quarterly",
+      "on": "2027-07-05",
+      "expect": "2420"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "quarterly",
+      "on": "2027-10-05",
+      "expect": "2500"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "quarterly",
+      "on": "2030-01-05",
+      "expect": "2500"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "halfyear",
+      "on": "2027-07-30",
+      "expect": "5000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "halfyear",
+      "on": "2027-07-31",
+      "expect": "5250"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "halfyear",
+      "on": "2028-01-31",
+      "expect": "5513"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "anniversary",
+      "on": "2027-04-01",
+      "expect": "3000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "anniversary",
+      "on": "2027-12-14",
+      "expect": "3000"
+    },
+    {
+      "fn": "amountOn",
+      "plan": "anniversary",
+      "on": "2027-12-15",
+      "expect": "3300"
+    },
+    {
+      "fn": "firstDue",
+      "plan": "quarterly",
+      "expect": "2027-01-05"
+    },
+    {
+      "fn": "firstDue",
+      "plan": "monthly",
+      "expect": "2026-12-10"
     }
   ]
 }

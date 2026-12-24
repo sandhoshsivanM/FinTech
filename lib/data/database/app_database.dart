@@ -96,7 +96,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -210,6 +210,13 @@ class AppDatabase extends _$AppDatabase {
               variables: [Variable.withString(categoryRules.actualTableName)],
             ).getSingleOrNull();
             if (exists == null) await m.createTable(categoryRules);
+          }
+          // v13: SIP step-up every N months, and a cap. Nullable columns, so
+          // old plans read as "every April, no cap", which is what they were.
+          if (from < 13) {
+            for (final c in [sipPlans.stepUpEvery, sipPlans.stepUpCap]) {
+              await _addColumnIfMissing(m, sipPlans, c);
+            }
           }
         },
       );
