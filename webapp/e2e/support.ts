@@ -8,7 +8,8 @@ export const TEST_PIN = '246810';
 /**
  * Keeps a run offline and quiet: every request off the local static server is
  * aborted (the app is offline-first; a live quote feed answering would change
- * the numbers), UUIDs are sequential, and the first-run tour is marked done.
+ * the numbers), UUIDs are sequential, Framer animations are skipped, and the
+ * first-run tour is marked done.
  */
 export async function isolate(page: Page, baseURL: string) {
   await page.addInitScript(() => {
@@ -26,6 +27,9 @@ export async function isolate(page: Page, baseURL: string) {
     } catch {
       /* non-configurable in this engine: ties may reorder, and the diff will say so */
     }
+    // Framer animations run against the frozen clock and can stall mid-way
+    // (see packages/ui-ts/src/motion.tsx), so they are skipped outright.
+    (window as { __khazanaNoMotion?: boolean }).__khazanaNoMotion = true;
     try {
       localStorage.setItem('khazana-tour-done', '1');
     } catch {

@@ -14,12 +14,24 @@
  */
 import {
   motion,
+  MotionGlobalConfig,
   useReducedMotion,
   type HTMLMotionProps,
   type Variants,
 } from 'framer-motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
+
+/**
+ * The screenshot tests freeze the page clock, and a Framer animation started
+ * under a frozen clock can stop on its first frame: the sidebar's sliding
+ * active pill was once caught still sitting on the row the test had just left.
+ * They set this flag before the app boots, so every Framer animation jumps
+ * straight to its end. It changes only motion, never what a screen shows.
+ */
+if (typeof window !== 'undefined' && (window as { __khazanaNoMotion?: boolean }).__khazanaNoMotion) {
+  MotionGlobalConfig.skipAnimations = true;
+}
 
 /** Matches `--dur` / `--ease`. */
 export const EASE = [0.4, 0, 0.2, 1] as const;
