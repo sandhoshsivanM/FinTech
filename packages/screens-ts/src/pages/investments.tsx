@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Wallet, Coins, Percent, TrendingUp, Layers, Hash, Plus,
+  Wallet, Coins, Percent, TrendingUp, Layers, Activity, Plus,
   ChevronDown, Filter, ArrowUpRight, ArrowDownRight, Info,
 } from 'lucide-react';
 import { useApp } from '@khazana/screens/store';
@@ -30,12 +30,14 @@ import { D, ZERO } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
 import { useDarkMode } from '@khazana/screens/lib/useDarkMode';
 import { useNow } from '@khazana/screens/lib/useNow';
+import { formatDate } from '@khazana/screens/lib/dateFormat';
 import { short, pct as fmtPct } from '@khazana/screens/lib/format';
 import {
   portfolioSummary, allocationByGroup, rollup, holdingView,
   ASSET_META, ASSET_GROUP_META, ASSET_GROUP_OF, UNCLASSIFIED_KEY, type AssetGroup,
 } from '@khazana/domain/portfolio';
 import { investmentTotals, concentration } from '@khazana/domain/investmentTotals';
+import { chainedReturn, flowsFromInvested } from '@khazana/domain/twr';
 import { loadInstrumentMaster, classifyHolding, EMPTY_MASTER, type InstrumentMaster } from '@khazana/domain/instrumentMaster';
 import { dayChange, hasRealClose, priceAsOfLabel, rowDayPct } from '@khazana/screens/domain/dayChange';
 import { PageIntro, Button, buttonClass, Chip, Delta, Donut, Gauge, EmptyState, GlassCard, type DonutSeg } from '@khazana/ui/ui';
@@ -127,7 +129,16 @@ export default function PortfolioPage() {
     };
   }), [views, classify, demo, totalValue, anyRealClose]);
 
-  const totalQty = rows.reduce((s, r) => s + r.qty, 0);
+  // Whole-portfolio true return, from the daily snapshots. Not filtered by the
+  // group chips: a snapshot holds one total, not one per group.
+  const twr = useMemo(() => {
+    const { values, flows } = flowsFromInvested(snapshots.map((s) => ({
+      date: s.date,
+      value: Number(s.investments),
+      invested: s.invested == null ? null : Number(s.invested),
+    })));
+    return chainedReturn(values, flows);
+  }, [snapshots]);
   const day = useMemo(() => dayChange(filtered, demo), [filtered, demo]);
   const dayPnlTotal = day.pnl;
   const dayPctTotal = day.pct;
@@ -430,7 +441,9 @@ export default function PortfolioPage() {
             )} />
           <Kpi label="Holdings" icon={Layers} tone="violet" value={String(filtered.length)}
             footer={`${groupsPresent.length} asset group${groupsPresent.length === 1 ? '' : 's'}`} />
-          <Kpi label="Total Quantity" icon={Hash} tone="accent" value={totalQty.toLocaleString('en-IN')} footer="Units held" />
+          <Kpi label="True return" term="twr" icon={Activity} tone={twr == null || twr.total >= 0 ? 'accent' : 'danger'}
+            value={ghost ? '••••' : twr == null ? '—' : `${twr.total >= 0 ? '+' : '−'}${(Math.abs(twr.annualised ?? twr.total) * 100).toFixed(1)}%`}
+            footer={twr == null ? 'Builds up from daily snapshots' : twr.annualised != null ? 'Time-weighted, per year' : `Time-weighted, since ${formatDate(twr.from)}`} />
         </KpiRow>
       </StaggerItem>
 
