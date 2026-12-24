@@ -1,0 +1,177 @@
+{
+  "about": "Group bill split, worked by hand. Shared by packages/domain-ts/src/split.ts and packages/khazana_domain/lib/services/split.dart. Balances: positive is owed money, negative owes. A share of null means the bill is refused.",
+  "cases": [
+    {
+      "name": "an equal split that does not divide gives the spare paisa to the first person listed",
+      "members": ["me", "asha", "ravi"],
+      "expenses": [
+        { "id": "e1", "paidBy": "me", "amount": "100.00", "rule": { "kind": "equal", "among": ["me", "asha", "ravi"] } }
+      ],
+      "settlements": [],
+      "expect": {
+        "shares": { "e1": { "me": "33.34", "asha": "33.33", "ravi": "33.33" } },
+        "balances": [
+          { "member": "me", "balance": "66.66" },
+          { "member": "asha", "balance": "-33.33" },
+          { "member": "ravi", "balance": "-33.33" }
+        ],
+        "invalid": [],
+        "transfers": [
+          { "from": "asha", "to": "me", "amount": "33.33" },
+          { "from": "ravi", "to": "me", "amount": "33.33" }
+        ],
+        "shareTotals": { "me": "33.34", "asha": "33.33", "ravi": "33.33" }
+      }
+    },
+    {
+      "name": "three bills with different rules and one repayment settle in two payments",
+      "members": ["me", "asha", "ravi", "priya"],
+      "expenses": [
+        { "id": "e1", "paidBy": "asha", "amount": "1200.00", "rule": { "kind": "equal", "among": ["me", "asha", "ravi", "priya"] } },
+        { "id": "e2", "paidBy": "me", "amount": "900", "rule": { "kind": "exact", "shares": [
+          { "member": "me", "value": "200.00" }, { "member": "ravi", "value": "450" }, { "member": "priya", "value": "250.00" }
+        ] } },
+        { "id": "e3", "paidBy": "ravi", "amount": "500.00", "rule": { "kind": "percent", "shares": [
+          { "member": "asha", "value": "50" }, { "member": "me", "value": "30" }, { "member": "priya", "value": "20" }
+        ] } }
+      ],
+      "settlements": [
+        { "id": "s1", "from": "priya", "to": "asha", "amount": "100.00" }
+      ],
+      "expect": {
+        "shares": {
+          "e1": { "me": "300.00", "asha": "300.00", "ravi": "300.00", "priya": "300.00" },
+          "e2": { "me": "200.00", "ravi": "450.00", "priya": "250.00" },
+          "e3": { "asha": "250.00", "me": "150.00", "priya": "100.00" }
+        },
+        "balances": [
+          { "member": "me", "balance": "250.00" },
+          { "member": "asha", "balance": "550.00" },
+          { "member": "ravi", "balance": "-250.00" },
+          { "member": "priya", "balance": "-550.00" }
+        ],
+        "invalid": [],
+        "transfers": [
+          { "from": "priya", "to": "asha", "amount": "550.00" },
+          { "from": "ravi", "to": "me", "amount": "250.00" }
+        ],
+        "shareTotals": { "me": "650.00", "asha": "550.00", "ravi": "750.00", "priya": "650.00" }
+      }
+    },
+    {
+      "name": "a percent split gives the spare paisa to the largest leftover fraction",
+      "members": ["a", "b", "c"],
+      "expenses": [
+        { "id": "e1", "paidBy": "a", "amount": "10.00", "rule": { "kind": "percent", "shares": [
+          { "member": "a", "value": "33.33" }, { "member": "b", "value": "33.33" }, { "member": "c", "value": "33.34" }
+        ] } }
+      ],
+      "settlements": [],
+      "expect": {
+        "shares": { "e1": { "a": "3.33", "b": "3.33", "c": "3.34" } },
+        "balances": [
+          { "member": "a", "balance": "6.67" },
+          { "member": "b", "balance": "-3.33" },
+          { "member": "c", "balance": "-3.34" }
+        ],
+        "invalid": [],
+        "transfers": [
+          { "from": "c", "to": "a", "amount": "3.34" },
+          { "from": "b", "to": "a", "amount": "3.33" }
+        ],
+        "shareTotals": { "a": "3.33", "b": "3.33", "c": "3.34" }
+      }
+    },
+    {
+      "name": "one debtor owing two people pays the larger credit first and splits across both",
+      "members": ["me", "asha", "ravi"],
+      "expenses": [
+        { "id": "e1", "paidBy": "asha", "amount": "300.00", "rule": { "kind": "exact", "shares": [
+          { "member": "me", "value": "300.00" }
+        ] } },
+        { "id": "e2", "paidBy": "ravi", "amount": "120.00", "rule": { "kind": "exact", "shares": [
+          { "member": "me", "value": "120.00" }
+        ] } }
+      ],
+      "settlements": [],
+      "expect": {
+        "shares": { "e1": { "me": "300.00" }, "e2": { "me": "120.00" } },
+        "balances": [
+          { "member": "me", "balance": "-420.00" },
+          { "member": "asha", "balance": "300.00" },
+          { "member": "ravi", "balance": "120.00" }
+        ],
+        "invalid": [],
+        "transfers": [
+          { "from": "me", "to": "asha", "amount": "300.00" },
+          { "from": "me", "to": "ravi", "amount": "120.00" }
+        ],
+        "shareTotals": { "me": "420.00", "asha": "0.00", "ravi": "0.00" }
+      }
+    },
+    {
+      "name": "bills and repayments that do not make sense are left out and named",
+      "members": ["me", "asha"],
+      "expenses": [
+        { "id": "short", "paidBy": "me", "amount": "100.00", "rule": { "kind": "exact", "shares": [
+          { "member": "me", "value": "40" }, { "member": "asha", "value": "50" }
+        ] } },
+        { "id": "ninety", "paidBy": "me", "amount": "100.00", "rule": { "kind": "percent", "shares": [
+          { "member": "me", "value": "40" }, { "member": "asha", "value": "50" }
+        ] } },
+        { "id": "stranger", "paidBy": "zed", "amount": "100.00", "rule": { "kind": "equal", "among": ["me", "asha"] } },
+        { "id": "outsider", "paidBy": "me", "amount": "100.00", "rule": { "kind": "equal", "among": ["me", "zed"] } },
+        { "id": "zero", "paidBy": "me", "amount": "0", "rule": { "kind": "equal", "among": ["me", "asha"] } },
+        { "id": "mills", "paidBy": "me", "amount": "12.345", "rule": { "kind": "equal", "among": ["me", "asha"] } },
+        { "id": "twice", "paidBy": "me", "amount": "10.00", "rule": { "kind": "equal", "among": ["me", "me"] } },
+        { "id": "nobody", "paidBy": "me", "amount": "10.00", "rule": { "kind": "equal", "among": [] } },
+        { "id": "garbage", "paidBy": "me", "amount": "1e3", "rule": { "kind": "equal", "among": ["me", "asha"] } },
+        { "id": "negative", "paidBy": "me", "amount": "10.00", "rule": { "kind": "exact", "shares": [
+          { "member": "me", "value": "20" }, { "member": "asha", "value": "-10" }
+        ] } },
+        { "id": "ok", "paidBy": "me", "amount": "50.00", "rule": { "kind": "equal", "among": ["asha"] } }
+      ],
+      "settlements": [
+        { "id": "self", "from": "me", "to": "me", "amount": "10.00" },
+        { "id": "minus", "from": "asha", "to": "me", "amount": "-5" },
+        { "id": "paid", "from": "asha", "to": "me", "amount": "20.00" }
+      ],
+      "expect": {
+        "shares": {
+          "short": null, "ninety": null, "stranger": null, "outsider": null, "zero": null,
+          "mills": null, "twice": null, "nobody": null, "garbage": null, "negative": null,
+          "ok": { "asha": "50.00" }
+        },
+        "balances": [
+          { "member": "me", "balance": "30.00" },
+          { "member": "asha", "balance": "-30.00" }
+        ],
+        "invalid": ["short", "ninety", "stranger", "outsider", "zero", "mills", "twice", "nobody", "garbage", "negative", "self", "minus"],
+        "transfers": [
+          { "from": "asha", "to": "me", "amount": "30.00" }
+        ],
+        "shareTotals": { "me": "0.00", "asha": "50.00" }
+      }
+    },
+    {
+      "name": "a group that is square needs no payments",
+      "members": ["a", "b"],
+      "expenses": [
+        { "id": "e1", "paidBy": "a", "amount": "10.00", "rule": { "kind": "equal", "among": ["a", "b"] } }
+      ],
+      "settlements": [
+        { "id": "s1", "from": "b", "to": "a", "amount": "5" }
+      ],
+      "expect": {
+        "shares": { "e1": { "a": "5.00", "b": "5.00" } },
+        "balances": [
+          { "member": "a", "balance": "0.00" },
+          { "member": "b", "balance": "0.00" }
+        ],
+        "invalid": [],
+        "transfers": [],
+        "shareTotals": { "a": "5.00", "b": "5.00" }
+      }
+    }
+  ]
+}
