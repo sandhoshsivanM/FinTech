@@ -39,6 +39,16 @@ export const defaultBankProfiles: BankProfile[] = [
   { id: 'boi', name: 'Bank of India', senderKeywords: ['boiind', 'boibnk'] },
   { id: 'au', name: 'AU Small Finance Bank', senderKeywords: ['aubank', 'au small finance'] },
   { id: 'paytm', name: 'Paytm Payments Bank', senderKeywords: ['paytmb', 'paytm payments bank'] },
+  // Wallets, pay-later and app-first cards, which name themselves in the body
+  // ("using Simpl", "on your slice card"). Keyword list after
+  // saurabhgupta050890/transaction-sms-parser (MIT).
+  { id: 'amazonpay', name: 'Amazon Pay', senderKeywords: ['amazon pay'] },
+  { id: 'simpl', name: 'Simpl', senderKeywords: ['simpl'] },
+  { id: 'lazypay', name: 'LazyPay', senderKeywords: ['lazypay'] },
+  { id: 'slice', name: 'slice', senderKeywords: ['slice card', 'slice credit card'] },
+  { id: 'onecard', name: 'OneCard', senderKeywords: ['onecard'] },
+  { id: 'uni', name: 'Uni Card', senderKeywords: ['uni card', 'unicard'] },
+  { id: 'niyo', name: 'Niyo', senderKeywords: ['niyo'] },
 ];
 
 /** The payment rail or product a message is about. */
@@ -86,7 +96,7 @@ const AMOUNT_RE = /(?:rs[.:]?|inr|₹) ?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/;
 const AMOUNT_DIR_RE = /(?:rs[.:]?|inr|₹) ?[0-9][0-9,]*(?:\.[0-9]{1,2})? ?(dr|cr)\b/;
 const BARE_AMOUNT_RE = /\b(?:debited|credited) (?:by|with|for) ([0-9][0-9,]*(?:\.[0-9]{1,2})?)\b/;
 const BALANCE_RE =
-  /(?:available balance|avl\.? ?bal(?:ance)?|a\/c bal(?:ance)?|\bbal(?:ance)?) ?(?:is )?:? ?(?:rs[.:]?|inr|₹)? ?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/;
+  /(?:available balance|avl\.? ?bal(?:ance)?|a\/c bal(?:ance)?|\bbal(?:ance)?) ?(?:is )?[:-]? ?(?:rs[.:]?|inr|₹)? ?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/;
 const BALANCE_RE_G = new RegExp(BALANCE_RE.source, 'g');
 const LIMIT_RE_G =
   /(?:avl\.? ?(?:lmt|limit)|available (?:credit )?limit) ?:? ?(?:rs[.:]?|inr|₹)? ?[0-9][0-9,]*(?:\.[0-9]{1,2})?/g;
@@ -119,6 +129,11 @@ const ACCOUNT_RE = /\b(?:a\/c|acct|account|ac)(?: ?(?:no\.?|number))? ?(?:[.:#-]
 const CARD_RE = /\bcard(?: ?(?:no\.?|number|ending(?: (?:in|with))?))? ?(?:[.:#-] ?)?[x*]* ?([0-9]{4})\b/;
 const MASK_RE = /\b[x*]{2,}([0-9]{3,6})\b/;
 const VPA_RE = /[a-z0-9._-]+@[a-z]/;
+// A UPI handle names the payee's app, not the sender's bank: "to abc@okaxis"
+// is not an Axis Bank alert. Removed before the body is searched for a bank.
+const VPA_FULL_RE_G = /[a-z0-9._-]+@[a-z][a-z0-9]*/g;
+// Cards that do not say "credit card": "your slice card", "OneCard XX9876".
+const APP_CARD_RE = /\b(?:slice(?: credit)? card|onecard|uni card|unicard)\b/;
 
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
@@ -163,13 +178,24 @@ function parseAmount(raw: string | undefined): Decimal | null {
   return cleaned ? D(cleaned) : null;
 }
 
+/** A keyword in the body counts only as a whole word: 'simpl' is not in 'simple'. */
+function hasWord(text: string, kw: string): boolean {
+  for (let i = text.indexOf(kw); i !== -1; i = text.indexOf(kw, i + 1)) {
+    const before = i === 0 ? '' : text[i - 1];
+    const after = text[i + kw.length] ?? '';
+    if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+  }
+  return false;
+}
+
 /** The sender is the stronger signal, so it is checked against every profile first. */
 function matchProfile(lower: string, sender: string | undefined, profiles: BankProfile[]): string | null {
   const s = sender?.toLowerCase();
   if (s) {
     for (const p of profiles) if (p.senderKeywords.some((kw) => s.includes(kw))) return p.id;
   }
-  for (const p of profiles) if (p.senderKeywords.some((kw) => lower.includes(kw))) return p.id;
+  const body = lower.replace(VPA_FULL_RE_G, ' ');
+  for (const p of profiles) if (p.senderKeywords.some((kw) => hasWord(body, kw))) return p.id;
   return null;
 }
 
@@ -180,7 +206,7 @@ function last4(lower: string): string | null {
 }
 
 function instrumentOf(lower: string): CaptureInstrument {
-  if (lower.includes('credit card')) return 'credit_card';
+  if (lower.includes('credit card') || APP_CARD_RE.test(lower)) return 'credit_card';
   if (lower.includes('debit card')) return 'debit_card';
   if (lower.includes('upi') || lower.includes('vpa') || VPA_RE.test(lower)) return 'upi';
   if (lower.includes('a/c') || lower.includes('acct') || lower.includes('account')) return 'account';

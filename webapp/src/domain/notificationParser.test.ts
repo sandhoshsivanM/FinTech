@@ -77,6 +77,9 @@ describe('notificationParser — hostile input', () => {
     'spaces after an account keyword': `debited a/c${' '.repeat(1900)}x`,
     'spaces after a reference keyword': `debited rs 5 ref${' '.repeat(1900)}x`,
     'many merchant keywords, no terminator': `debited rs 5 ${'to a '.repeat(390)}`,
+    // The UPI-handle pattern scans for an '@' that never comes.
+    'one long word, no @': `debited rs 5 ${'a'.repeat(1900)}`,
+    'a bank keyword repeated': `debited rs 5 ${'simplx '.repeat(270)}`,
   };
   for (const [name, text] of Object.entries(probes)) {
     test(`${name} parses in linear time`, () => {
