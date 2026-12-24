@@ -1,6 +1,6 @@
 /**
- * The owner's card looks (bank, design, colour per account), kept in
- * localStorage like the other screen preferences. Never vault data: see
+ * The owner's card looks (bank, design, colour per account), kept through
+ * lib/prefs like the other screen preferences. Never vault data: see
  * @khazana/domain/cardLook.
  *
  * One parsed copy is shared by every card on the page, and refreshed when this
