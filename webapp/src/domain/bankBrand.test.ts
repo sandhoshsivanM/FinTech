@@ -25,7 +25,7 @@ describe('bundled bank logos', () => {
   // The master copy is assets/banks/; each web app serves its own copy from
   // public/banks/. A logo the code expects but no app ships would show as a
   // broken image, so every copy must exist and match the master byte for byte.
-  for (const file of [...BANKS_WITH_LOGOS.map((id) => `${id}.png`), 'CREDITS.txt']) {
+  for (const file of [...BANKS_WITH_LOGOS.flatMap((id) => [`${id}.png`, `${id}-white.png`]), 'CREDITS.txt']) {
     test(`${file} ships in both web apps`, () => {
       const master = readFileSync(resolve(REPO, 'assets/banks', file));
       for (const app of ['webapp', 'webapp-online']) {

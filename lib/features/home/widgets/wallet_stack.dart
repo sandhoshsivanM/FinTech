@@ -7,11 +7,14 @@ import 'package:go_router/go_router.dart';
 
 import 'package:khazana_domain/services/bank_brand.dart';
 
+import 'package:khazana_domain/services/card_art.dart';
+
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/money_format.dart';
 import '../../reports/providers/dashboard_providers.dart';
 import '../home_palette.dart';
 import '../home_providers.dart';
+import 'card_art.dart';
 
 /// "My wallet": a deck of account cards. The front card sits on top with two
 /// more fanned out behind it, scaled down. Swipe (or fling) the front card
@@ -35,16 +38,6 @@ class _WalletStackState extends ConsumerState<WalletStack> {
   /// Distance, in px, a card must travel before it counts as a swipe.
   static const _swipe = 60.0;
 
-  /// Dark finishes per account type, like a real card: top-left to bottom-right.
-  static const _finish = {
-    WalletKind.bank: [Color(0xFF1E3A2F), Color(0xFF0F1F18), Color(0xFF0A120E)],
-    WalletKind.cash: [Color(0xFF3A2F1C), Color(0xFF1F190F), Color(0xFF120E08)],
-    WalletKind.creditCard: [
-      Color(0xFF2A2547),
-      Color(0xFF17142B),
-      Color(0xFF0D0B1A),
-    ],
-  };
   static const _kindIcon = {
     WalletKind.bank: Icons.account_balance_outlined,
     WalletKind.cash: Icons.payments_outlined,
@@ -182,7 +175,6 @@ class _WalletStackState extends ConsumerState<WalletStack> {
           ghost: ghost,
           icon: _kindIcon[c.kind]!,
           label: _kindLabel[c.kind]!,
-          colors: _finish[c.kind]!,
         ),
       ),
     );
@@ -235,14 +227,12 @@ class _Face extends StatelessWidget {
     required this.ghost,
     required this.icon,
     required this.label,
-    required this.colors,
   });
 
   final WalletCardData data;
   final bool ghost;
   final IconData icon;
   final String label;
-  final List<Color> colors;
 
   @override
   Widget build(BuildContext context) {
@@ -250,17 +240,17 @@ class _Face extends StatelessWidget {
     final bank = data.kind == WalletKind.cash
         ? null
         : bankForAccountName(data.name);
+    final kind = switch (data.kind) {
+      WalletKind.bank => WalletCardKind.bank,
+      WalletKind.cash => WalletCardKind.cash,
+      WalletKind.creditCard => WalletCardKind.creditCard,
+    };
+    final tint = cardTint(kind, bank);
     return Container(
-      padding: const EdgeInsets.all(18),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-          stops: const [0, 0.55, 1],
-        ),
+        color: Color(tint.c),
         boxShadow: const [
           BoxShadow(
             color: Color(0x99000000),
@@ -280,84 +270,106 @@ class _Face extends StatelessWidget {
           stops: [0.38, 0.5, 0.62],
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
+          Positioned.fill(
+            child: CardArt(
+              art: defaultCardArt(kind),
+              tint: tint,
+              letter: bank?.short[0] ?? 'K',
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      data.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            data.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Icon(
+                                icon,
+                                size: 12,
+                                color: const Color(0x99FFFFFF),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                data.owed ? 'Outstanding' : label,
+                                style: const TextStyle(
+                                  color: Color(0x99FFFFFF),
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Icon(icon, size: 12, color: const Color(0x99FFFFFF)),
-                        const SizedBox(width: 5),
-                        Text(
-                          data.owed ? 'Outstanding' : label,
-                          style: const TextStyle(
-                            color: Color(0x99FFFFFF),
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
+                    if (bank != null) ...[
+                      const SizedBox(width: 10),
+                      _BankMark(bank: bank),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Row(
+                  children: [
+                    _Chip(),
+                    SizedBox(width: 10),
+                    RotatedBox(
+                      quarterTurns: 1,
+                      child: Icon(
+                        Icons.wifi,
+                        size: 20,
+                        color: Color(0xB3FFFFFF),
+                      ),
                     ),
                   ],
                 ),
-              ),
-              if (bank != null) ...[
-                const SizedBox(width: 10),
-                _BankMark(bank: bank),
+                const Spacer(),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    ghost ? '••••••' : Money.format(data.balance),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.5,
+                      height: 1.1,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // Masked on purpose: the vault holds no card numbers.
+                const Text(
+                  '•••• •••• ••••',
+                  style: TextStyle(
+                    color: Color(0x8CFFFFFF),
+                    fontSize: 12,
+                    letterSpacing: 2.6,
+                  ),
+                ),
               ],
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Row(
-            children: [
-              _Chip(),
-              SizedBox(width: 10),
-              RotatedBox(
-                quarterTurns: 1,
-                child: Icon(Icons.wifi, size: 20, color: Color(0xB3FFFFFF)),
-              ),
-            ],
-          ),
-          const Spacer(),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              ghost ? '••••••' : Money.format(data.balance),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -0.5,
-                height: 1.1,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          // Masked on purpose: the vault holds no card numbers.
-          const Text(
-            '•••• •••• ••••',
-            style: TextStyle(
-              color: Color(0x8CFFFFFF),
-              fontSize: 12,
-              letterSpacing: 2.6,
             ),
           ),
         ],
@@ -366,12 +378,12 @@ class _Face extends StatelessWidget {
   }
 }
 
-/// A bank's logo on a white plate, for the corner of a wallet card. Logos are
-/// drawn for light backgrounds, so the plate keeps them readable on every
-/// finish. The logo is an asset bundled with the app (assets/banks/), never a
-/// network fetch. A bank with no bundled logo gets a drawn mark: its brand
-/// colour, an initial and its short name. Excluded from semantics: the
-/// account name beside it already says which bank it is.
+/// A bank's logo printed on a wallet card, the way banks print their own:
+/// one colour, white, straight on the card, with the logo's light parts
+/// see-through so the card's colour shows in them. The logo is an asset
+/// bundled with the app (assets/banks/), never a network fetch. A bank with no
+/// bundled logo gets a drawn mark in the same style. Excluded from semantics:
+/// the account name beside it already says which bank it is.
 class _BankMark extends StatelessWidget {
   const _BankMark({required this.bank});
 
@@ -380,29 +392,16 @@ class _BankMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: Container(
-        height: 26,
-        constraints: const BoxConstraints(maxWidth: 132),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xF2FFFFFF),
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 4,
-              offset: Offset(0, 1),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 132, maxHeight: 24),
         child: bank.hasLogo
             ? Image.asset(
-                bank.logoAsset,
+                bank.whiteLogoAsset,
                 key: const Key('bank-logo'),
-                height: 16,
+                height: 20,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.medium,
+                opacity: const AlwaysStoppedAnimation(0.95),
                 // A missing file must never break the card: fall back to the mark.
                 errorBuilder: (_, _, _) => _BankFallback(bank: bank),
               )
@@ -424,11 +423,11 @@ class _BankFallback extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 18,
-          height: 18,
+          width: 20,
+          height: 20,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: Color(bank.color),
+            border: Border.all(color: Colors.white, width: 1.5),
             borderRadius: BorderRadius.circular(5),
           ),
           child: Text(
@@ -446,8 +445,8 @@ class _BankFallback extends StatelessWidget {
           bank.short,
           maxLines: 1,
           style: const TextStyle(
-            color: Color(0xFF111214),
-            fontSize: 12,
+            color: Colors.white,
+            fontSize: 13,
             fontWeight: FontWeight.w700,
           ),
         ),

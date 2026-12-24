@@ -40,6 +40,11 @@ void main() {
     // pubspec.yaml lists assets/banks/, so a file here is in the app bundle.
     for (final b in kBankBrands.values.where((b) => b.hasLogo)) {
       expect(File(b.logoAsset).existsSync(), isTrue, reason: b.logoAsset);
+      expect(
+        File(b.whiteLogoAsset).existsSync(),
+        isTrue,
+        reason: b.whiteLogoAsset,
+      );
     }
   });
 }

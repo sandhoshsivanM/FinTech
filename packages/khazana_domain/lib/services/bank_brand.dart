@@ -33,8 +33,12 @@ class BankBrand {
   /// A bundled logo exists at `assets/banks/<id>.png`.
   final bool hasLogo;
 
-  /// Asset path of the bundled logo.
+  /// Asset path of the bundled full-colour logo.
   String get logoAsset => 'assets/banks/$id.png';
+
+  /// The one-colour version printed on a wallet card: every inked part
+  /// white, the logo's light parts see-through, as banks print on cards.
+  String get whiteLogoAsset => 'assets/banks/$id-white.png';
 }
 
 const Map<String, BankBrand> kBankBrands = {

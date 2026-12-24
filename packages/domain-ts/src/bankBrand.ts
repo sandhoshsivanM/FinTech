@@ -99,10 +99,17 @@ export function bankForAccountName(name: string): BankBrand | null {
   return null;
 }
 
-/** Served path of a bundled logo (webapp/public/banks/<id>.png). */
-export function bankLogoPath(id: BankId): string {
-  return `/banks/${id}.png`;
+/**
+ * Served path of a bundled logo (webapp/public/banks/). `white` is the
+ * one-colour version printed on a wallet card: every inked part white, the
+ * logo's light parts see-through, as banks print on their own cards.
+ */
+export function bankLogoPath(id: BankId, variant: 'color' | 'white' = 'color'): string {
+  return variant === 'white' ? `/banks/${id}-white.png` : `/banks/${id}.png`;
 }
 
 /** Every bank with a bundled logo, for the asset-drift test. */
 export const BANKS_WITH_LOGOS: BankId[] = (Object.keys(BRANDS) as BankId[]).filter((id) => BRANDS[id].hasLogo);
+
+/** Every known bank, for tests and pickers. */
+export const BANK_BRANDS: BankBrand[] = (Object.keys(BRANDS) as BankId[]).map((id) => ({ id, ...BRANDS[id] }));

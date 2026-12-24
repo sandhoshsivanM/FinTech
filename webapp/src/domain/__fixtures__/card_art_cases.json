@@ -1,0 +1,96 @@
+{
+  "about": "Default design and colours of a wallet card. Run by test/unit/card_art_test.dart and webapp/src/domain/cardArt.test.ts; keep the webapp/src/domain/__fixtures__ copy byte-identical.",
+  "cases": [
+    {
+      "name": "bank with a bank name",
+      "kind": "bank",
+      "account": "HDFC Savings",
+      "art": "guilloche",
+      "tint": {
+        "a": "#002C53",
+        "b": "#001A31",
+        "c": "#000C17",
+        "line": "#8CAECD",
+        "glow": "#004C8F"
+      }
+    },
+    {
+      "name": "credit card with a bank name",
+      "kind": "credit_card",
+      "account": "HDFC Millennia Card",
+      "art": "metal",
+      "tint": {
+        "a": "#002C53",
+        "b": "#001A31",
+        "c": "#000C17",
+        "line": "#8CAECD",
+        "glow": "#004C8F"
+      }
+    },
+    {
+      "name": "orange bank stays dark enough",
+      "kind": "bank",
+      "account": "ICICI Salary",
+      "art": "guilloche",
+      "tint": {
+        "a": "#8D4913",
+        "b": "#532B0B",
+        "c": "#271405",
+        "line": "#FAC59B",
+        "glow": "#F37E20"
+      }
+    },
+    {
+      "name": "bank without a logo file still tints",
+      "kind": "bank",
+      "account": "Kotak 811",
+      "art": "guilloche",
+      "tint": {
+        "a": "#891015",
+        "b": "#510A0C",
+        "c": "#260406",
+        "line": "#F7999C",
+        "glow": "#ED1C24"
+      }
+    },
+    {
+      "name": "bank with no bank in the name",
+      "kind": "bank",
+      "account": "Emergency Fund",
+      "art": "guilloche",
+      "tint": {
+        "a": "#1F5C46",
+        "b": "#0D3D2B",
+        "c": "#06241A",
+        "line": "#EBCB7C",
+        "glow": "#2E7A5E"
+      }
+    },
+    {
+      "name": "credit card with no bank in the name",
+      "kind": "credit_card",
+      "account": "Travel card",
+      "art": "metal",
+      "tint": {
+        "a": "#3A3C42",
+        "b": "#1C1D21",
+        "c": "#0E0E10",
+        "line": "#B5B5BB",
+        "glow": "#3D86FF"
+      }
+    },
+    {
+      "name": "cash is never tinted by a bank",
+      "kind": "cash",
+      "account": "SBI cash box",
+      "art": "note",
+      "tint": {
+        "a": "#1F5C46",
+        "b": "#0D3D2B",
+        "c": "#06241A",
+        "line": "#EBCB7C",
+        "glow": "#2E7A5E"
+      }
+    }
+  ]
+}
