@@ -18,6 +18,7 @@ import { useConfirm } from '@khazana/screens/components/Confirm';
 import { DateInput } from '@khazana/screens/components/DateInput';
 import { formatDate, toInputValue, fromInputValue } from '@khazana/screens/lib/dateFormat';
 import { NumberInput } from '@khazana/screens/components/NumberInput';
+import { FoundRecurring } from '@khazana/screens/components/FoundRecurring';
 
 const TYPE_OPTIONS: { value: TxnType; label: string }[] = [
   { value: 'expense', label: 'Expense' },
@@ -334,6 +335,9 @@ export default function RecurringPage() {
           ]}
         />
       )}
+
+      {/* Repeating spending that is not scheduled yet. */}
+      <FoundRecurring />
 
       {/* Add recurring toggle */}
       <div ref={formRef} className="scroll-mt-4">

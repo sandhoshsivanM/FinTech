@@ -16,6 +16,8 @@ import '../../../presentation/empty_state.dart';
 import '../../../presentation/glass_card.dart';
 import '../providers/category_providers.dart';
 import '../providers/recurring_providers.dart';
+import '../providers/recurring_spend_providers.dart';
+import 'package:khazana_domain/services/recurring_spend.dart';
 import 'add_transaction_screen.dart' show AccountPicker;
 
 class RecurringScreen extends StatelessWidget {
@@ -34,10 +36,12 @@ class _Body extends ConsumerWidget {
     final rules = ref.watch(recurringListProvider).valueOrNull ?? const [];
     final cats = ref.watch(categoryListProvider).valueOrNull ?? const [];
     final byId = {for (final c in cats) c.id: c.name};
+    final found = ref.watch(recurringSpendProvider);
+    final showList = rules.isNotEmpty || found.isNotEmpty;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: rules.isEmpty
+      body: !showList
           ? EmptyState(
               icon: Icons.repeat_rounded,
               title: 'No recurring rules yet',
@@ -59,6 +63,11 @@ class _Body extends ConsumerWidget {
                 96,
               ),
               children: [
+                if (found.isNotEmpty) ...[
+                  _FoundInSpending(found: found, categories: byId),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                if (rules.isNotEmpty) ...[
                 _MonthlyTotals(rules: rules),
                 const SizedBox(height: AppSpacing.sm),
                 Align(
@@ -81,9 +90,10 @@ class _Body extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                 ],
+                ],
               ],
             ),
-      floatingActionButton: rules.isEmpty
+      floatingActionButton: !showList
           ? null
           : FloatingActionButton.extended(
               onPressed: cats.isEmpty ? null : () => _openForm(context, ref),
@@ -516,6 +526,86 @@ class _RuleCard extends StatelessWidget {
             tooltip: 'Delete rule',
             onPressed: onDelete,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Found in your spending": repeating expenses that are not on the recurring
+/// list yet. Each is scheduled as it stands (amount, category, account and
+/// next date come from the entries) or dismissed on this device. The twin of
+/// the web client's `FoundRecurring`.
+class _FoundInSpending extends ConsumerWidget {
+  const _FoundInSpending({required this.found, required this.categories});
+
+  final List<RecurringSpend> found;
+  final Map<String, String> categories;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return GlassCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Found in your spending', style: text.titleMedium),
+          const SizedBox(height: 2),
+          Text(
+            'These repeat in your entries but are not on your recurring list '
+            'yet.',
+            style: text.bodySmall?.copyWith(color: muted),
+          ),
+          for (final s in found) ...[
+            const Divider(height: AppSpacing.lg),
+            Text(
+              s.merchant,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${Money.format(s.typicalAmount)} '
+              '${s.frequency == SpendFrequency.monthly ? 'every month' : 'every year'}'
+              ' · last on ${_RuleCard._date(s.lastDate)}',
+              style: text.bodySmall?.copyWith(color: muted),
+            ),
+            if (s.frequency == SpendFrequency.monthly)
+              Text(
+                '${Money.format(s.yearlyCost)} a year · '
+                '${categories[s.categoryId] ?? 'Uncategorised'}',
+                style: text.bodySmall?.copyWith(color: muted),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                FilledButton(
+                  key: ValueKey('found-add-${s.payerKey}'),
+                  onPressed: () => ref.read(recurringActionsProvider).add(
+                        amount: s.typicalAmount,
+                        type: TxnType.expense,
+                        categoryId: s.categoryId,
+                        frequency: s.frequency == SpendFrequency.monthly
+                            ? Frequency.monthly
+                            : Frequency.yearly,
+                        firstRun: s.nextDate,
+                        merchant: s.merchant,
+                        accountId: s.accountId,
+                      ),
+                  child: const Text('Add to recurring'),
+                ),
+                OutlinedButton(
+                  key: ValueKey('found-dismiss-${s.payerKey}'),
+                  onPressed: () =>
+                      ref.read(notRecurringProvider.notifier).dismiss(s.payerKey),
+                  child: const Text('Not regular'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
