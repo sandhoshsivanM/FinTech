@@ -29,6 +29,9 @@ import {
 } from '@khazana/ui/ui';
 import { Stagger, StaggerItem, useReducedMotion } from '@khazana/ui/motion';
 import { WalletCard } from '@khazana/screens/components/home/WalletStack';
+import { CardLookFields } from '@khazana/screens/components/home/CardLookFields';
+import { saveCardLook, useCardLooks } from '@khazana/screens/lib/cardLooks';
+import type { CardLook } from '@khazana/domain/cardLook';
 import { useConfirm } from '@khazana/screens/components/Confirm';
 import { NumberInput } from '@khazana/screens/components/NumberInput';
 import { CardTitle } from '@khazana/ui/Hint';
@@ -377,6 +380,7 @@ function AccountForm({ editing, vaultId, onDone }: {
   editing: Account | null; vaultId: string; onDone: () => void;
 }) {
   const put = useApp((s) => s.put);
+  const fmtMoney = useFmt().money;
   const [name, setName] = useState(editing?.name ?? '');
   const [subtype, setSubtype] = useState<MoneySubtype>(
     editing?.subtype === 'cash' ? 'cash' : 'bank',
@@ -384,6 +388,11 @@ function AccountForm({ editing, vaultId, onDone }: {
   const [opening, setOpening] = useState(
     editing && !D(editing.openingBalance).isZero() ? D(editing.openingBalance).toString() : '',
   );
+
+  // The id is fixed up front so a new account's card look is saved under it.
+  const [id] = useState(() => editing?.id ?? uid());
+  const savedLook = useCardLooks()[id];
+  const [look, setLook] = useState<CardLook>(() => savedLook ?? {});
 
   const openingNum = parseFloat(opening);
   const valid = name.trim().length > 0 && (opening === '' || (!isNaN(openingNum) && openingNum >= 0));
@@ -394,7 +403,7 @@ function AccountForm({ editing, vaultId, onDone }: {
       // Spread first so `archived`, `currency` and anything else this form does
       // not surface survives an edit.
       ...(editing ?? {}),
-      id: editing?.id ?? uid(),
+      id,
       vaultId,
       name: name.trim(),
       type: 'asset',
@@ -403,6 +412,7 @@ function AccountForm({ editing, vaultId, onDone }: {
       // so the form must never ask for one.
       openingBalance: opening === '' ? '0' : D(openingNum).toString(),
     } as Account & { id: string } & Record<string, unknown>);
+    saveCardLook(id, look);
     onDone();
   };
 
@@ -427,6 +437,23 @@ function AccountForm({ editing, vaultId, onDone }: {
         <Field label="Balance today" hint="What the account holds right now. Transactions move it from here.">
           <NumberInput value={opening} onChange={(v) => setOpening(v)} placeholder="0" />
         </Field>
+      </div>
+
+      <div className="mt-6 pt-5 border-t border-line grid gap-5 md:grid-cols-[272px_minmax(0,1fr)] items-start">
+        <div className="md:sticky md:top-24">
+          <span className="fs-12.5 font-medium text-ink-soft">Card</span>
+          <div aria-hidden className="mt-1.5 w-[272px] max-w-full aspect-[1.586/1]">
+            <WalletCard
+              account={{ ...(editing ?? {}), id, vaultId, name: name.trim() || 'New account', type: 'asset', subtype, openingBalance: '0' } as Account}
+              balance={D(isNaN(openingNum) ? 0 : openingNum)}
+              hidden={false}
+              money={(v) => fmtMoney(v)}
+              decorative
+              look={look}
+            />
+          </div>
+        </div>
+        <CardLookFields kind={subtype} name={name} look={look} onChange={setLook} />
       </div>
 
       {editing && (

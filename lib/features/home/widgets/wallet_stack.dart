@@ -8,12 +8,14 @@ import 'package:go_router/go_router.dart';
 import 'package:khazana_domain/services/bank_brand.dart';
 
 import 'package:khazana_domain/services/card_art.dart';
+import 'package:khazana_domain/services/card_look.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/utils/money_format.dart';
 import '../../reports/providers/dashboard_providers.dart';
 import '../home_palette.dart';
 import '../home_providers.dart';
+import '../card_look_providers.dart';
 import 'card_art.dart';
 
 /// "My wallet": a deck of account cards. The front card sits on top with two
@@ -37,17 +39,6 @@ class _WalletStackState extends ConsumerState<WalletStack> {
 
   /// Distance, in px, a card must travel before it counts as a swipe.
   static const _swipe = 60.0;
-
-  static const _kindIcon = {
-    WalletKind.bank: Icons.account_balance_outlined,
-    WalletKind.cash: Icons.payments_outlined,
-    WalletKind.creditCard: Icons.credit_card,
-  };
-  static const _kindLabel = {
-    WalletKind.bank: 'Bank account',
-    WalletKind.cash: 'Cash',
-    WalletKind.creditCard: 'Credit card',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -221,31 +212,67 @@ class _WalletStackState extends ConsumerState<WalletStack> {
   }
 }
 
-class _Face extends StatelessWidget {
+const _kindIcon = {
+  WalletKind.bank: Icons.account_balance_outlined,
+  WalletKind.cash: Icons.payments_outlined,
+  WalletKind.creditCard: Icons.credit_card,
+};
+const _kindLabel = {
+  WalletKind.bank: 'Bank account',
+  WalletKind.cash: 'Cash',
+  WalletKind.creditCard: 'Credit card',
+};
+
+/// One card face, outside the deck: the account editor's preview.
+class WalletCardFace extends StatelessWidget {
+  const WalletCardFace({super.key, required this.data, this.look});
+
+  final WalletCardData data;
+
+  /// A look to preview instead of the saved one.
+  final CardLook? look;
+
+  @override
+  Widget build(BuildContext context) => _Face(
+    data: data,
+    ghost: false,
+    icon: _kindIcon[data.kind]!,
+    label: _kindLabel[data.kind]!,
+    look: look,
+  );
+}
+
+class _Face extends ConsumerWidget {
   const _Face({
     required this.data,
     required this.ghost,
     required this.icon,
     required this.label,
+    this.look,
   });
 
   final WalletCardData data;
   final bool ghost;
   final IconData icon;
   final String label;
+  final CardLook? look;
 
   @override
-  Widget build(BuildContext context) {
-    // Cash is nobody's bank, whatever its name says.
-    final bank = data.kind == WalletKind.cash
-        ? null
-        : bankForAccountName(data.name);
+  Widget build(BuildContext context, WidgetRef ref) {
     final kind = switch (data.kind) {
       WalletKind.bank => WalletCardKind.bank,
       WalletKind.cash => WalletCardKind.cash,
       WalletKind.creditCard => WalletCardKind.creditCard,
     };
-    final tint = cardTint(kind, bank);
+    // The owner's choices, else worked out: the bank from the name (cash is
+    // nobody's bank), the kind's design, the bank's colour.
+    final resolved = resolveCardLook(
+      kind,
+      data.name,
+      look ?? ref.watch(cardLooksProvider)[data.id],
+    );
+    final bank = resolved.bank;
+    final tint = resolved.tint;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -274,7 +301,7 @@ class _Face extends StatelessWidget {
         children: [
           Positioned.fill(
             child: CardArt(
-              art: defaultCardArt(kind),
+              art: resolved.art,
               tint: tint,
               letter: bank?.short[0] ?? 'K',
             ),

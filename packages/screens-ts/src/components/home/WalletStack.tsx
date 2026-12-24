@@ -11,10 +11,11 @@ import { ZERO } from '@khazana/domain/money';
 import type { Account } from '@khazana/domain/types';
 import { motion, SPRING_SOFT } from '@khazana/ui/motion';
 import { CardTitle } from '@khazana/ui/Hint';
-import { bankForAccountName } from '@khazana/domain/bankBrand';
 import { BankMark } from './BankMark';
 import { CardArt } from './CardArt';
-import { cardTint, defaultCardArt, type WalletKind } from '@khazana/domain/cardArt';
+import type { WalletKind } from '@khazana/domain/cardArt';
+import { resolveCardLook, type CardLook } from '@khazana/domain/cardLook';
+import { useCardLooks } from '@khazana/screens/lib/cardLooks';
 
 /** Per account type: a label and an icon. The card's surface is CardArt. */
 const KIND: Record<string, { label: string; icon: typeof Banknote }> = {
@@ -139,22 +140,27 @@ function T({ text, decorative }: { text: string; decorative?: boolean }) {
 
 /** One account as a payment card. Also used, without the swipe, on Accounts. */
 export function WalletCard({
-  account, balance, hidden, money, decorative = false,
-}: { account: Account; balance: Decimal; hidden: boolean; money: (v: Decimal.Value) => string; decorative?: boolean }) {
+  account, balance, hidden, money, decorative = false, look,
+}: {
+  account: Account; balance: Decimal; hidden: boolean; money: (v: Decimal.Value) => string; decorative?: boolean;
+  /** A look to preview instead of the saved one (the account form). */
+  look?: CardLook;
+}) {
+  const saved = useCardLooks()[account.id];
   const kind = KIND[account.subtype] ?? KIND.bank;
   const Icon = kind.icon;
   // Balances are debit-signed: a credit card in use is negative, i.e. owed.
   const owed = account.type === 'liability';
   const shown = owed ? balance.neg() : balance;
-  // Cash is nobody's bank, whatever its name says.
-  const bank = account.subtype === 'cash' ? null : bankForAccountName(account.name);
   const kindId: WalletKind = account.subtype === 'credit_card' ? 'credit_card' : account.subtype === 'cash' ? 'cash' : 'bank';
-  const tint = cardTint(kindId, bank);
+  // The owner's choices, else worked out: the bank from the name (cash is
+  // nobody's bank), the kind's design, the bank's colour.
+  const { bank, art, tint } = resolveCardLook(kindId, account.name, look ?? saved);
   return (
     <div
       className="wallet-card h-full p-5 flex flex-col cursor-grab active:cursor-grabbing select-none"
     >
-      <CardArt art={defaultCardArt(kindId)} tint={tint} letter={bank?.short[0] ?? 'K'} />
+      <CardArt art={art} tint={tint} letter={bank?.short[0] ?? 'K'} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-semibold fs-15 leading-tight truncate"><T text={account.name} decorative={decorative} /></div>
