@@ -160,6 +160,12 @@ const routesWithOwnPrimaryAction = <String>{
   // it (worst with the keyboard up), and only reopened the same form.
   Routes.addTransaction,
   Routes.editTransaction,
+  // The same for the other forms that end in a Save: on the transfer form the
+  // + covered most of "Save transfer" once an error line pushed it down.
+  Routes.addTransfer,
+  Routes.editTransfer,
+  Routes.investmentsAddLot,
+  Routes.investmentsAddSip,
 };
 
 /// Every route reachable from the bar, a section's sub-nav, or the avatar menu.

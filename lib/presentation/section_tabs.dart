@@ -11,9 +11,10 @@ import '../core/theme/app_tokens.dart';
 /// Siblings sit next to each other because that is how people think about
 /// them — not because a menu happened to list them adjacently.
 ///
-/// Horizontally scrollable rather than five equal segments: "Recurring" and
-/// "Accounts" cannot both fit a fifth of a 390pt screen without truncating, and
-/// a truncated nav label is worse than one that needs a nudge to reach.
+/// Equal segments in one row, never a sideways scroll: testers did not find the
+/// fifth tab ("Accounts") when it sat half off the edge of a scrolling strip.
+/// A label that does not fit its fifth of the width (a long word at a large
+/// text size) shrinks to fit rather than being cut off.
 class SectionTabs extends StatelessWidget {
   const SectionTabs({required this.section, super.key});
 
@@ -28,23 +29,37 @@ class SectionTabs extends StatelessWidget {
 
     return SizedBox(
       height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        itemCount: section.children.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (context, i) {
-          final child = section.children[i];
-          // Longest match, so `/app/investments/breakdown` selects Holdings
-          // rather than Portfolio, whose route is a prefix of it.
-          final selected = _isSelected(here, child.route, section);
-          return _Segment(
-            label: child.label,
-            selected: selected,
-            onTap: () => context.go(child.route),
-            scheme: scheme,
-          );
-        },
+        // On a tablet, five segments stretched across the whole width read as
+        // a toolbar; capped, they stay a phone-sized strip on the left.
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Row(
+              children: [
+                for (var i = 0; i < section.children.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: _Segment(
+                      label: section.children[i].label,
+                      // Longest match, so `/app/investments/breakdown` selects
+                      // Holdings rather than Portfolio, whose route is a prefix.
+                      selected: _isSelected(
+                        here,
+                        section.children[i].route,
+                        section,
+                      ),
+                      onTap: () => context.go(section.children[i].route),
+                      scheme: scheme,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -94,15 +109,19 @@ class _Segment extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadii.pill),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -0.1,
-                color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.1,
+                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
