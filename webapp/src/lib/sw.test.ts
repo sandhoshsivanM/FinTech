@@ -38,6 +38,7 @@ async function runFetch(scope: FakeScope, req: Partial<Request> & { url: string 
   scope.handlers.fetch({
     request: { method: 'GET', mode: 'navigate', ...req },
     respondWith: (v: unknown) => { intercepted = true; responded = v; },
+    waitUntil: () => {},
   });
   return { intercepted, value: intercepted ? await responded : undefined };
 }
@@ -103,5 +104,95 @@ describe('service worker fetch handler', () => {
     const scope = loadWorker('https://khazana-app.netlify.app');
     const { value } = await runFetch(scope, { url: 'https://khazana-app.netlify.app/dividends/' });
     expect(value).toBe(ok);
+  });
+});
+
+/** A cache stub holding `entries` (path -> body); records puts and deletes. */
+function stubCaches(entries: Record<string, string>) {
+  const puts: string[] = [];
+  const pathOf = (r: string | { url: string }) => new URL(typeof r === 'string' ? r : r.url, 'https://k.app').pathname;
+  const match = async (r: string | { url: string }) => {
+    const body = entries[pathOf(r)];
+    return body === undefined ? undefined : new Response(body, { status: 200 });
+  };
+  const deleted: string[] = [];
+  const cache = {
+    match,
+    put: async (r: string | { url: string }) => { puts.push(pathOf(r)); },
+    keys: async () => Object.keys(entries).map((p) => ({ url: `https://k.app${p}` })),
+    delete: async (r: { url: string }) => { deleted.push(pathOf(r)); return true; },
+  };
+  vi.stubGlobal('caches', { open: async () => cache, match, keys: async () => [], delete: async () => true });
+  return { puts, deleted };
+}
+
+describe('service worker strategies (v6)', () => {
+  const ORIGIN = 'https://k.app';
+
+  test('hashed files come from the cache without touching the network', async () => {
+    stubCaches({ '/_next/static/chunks/a.js': 'cached' });
+    const net = vi.fn();
+    vi.stubGlobal('fetch', net);
+    const { value } = await runFetch(loadWorker(ORIGIN), { url: `${ORIGIN}/_next/static/chunks/a.js`, mode: 'no-cors' });
+    expect(await (value as Response).text()).toBe('cached');
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  test('page data within a build comes from the cache with no network at all', async () => {
+    stubCaches({ '/analytics/index.txt': 'cached' });
+    const net = vi.fn();
+    vi.stubGlobal('fetch', net);
+    const { value } = await runFetch(loadWorker(ORIGIN), { url: `${ORIGIN}/analytics/index.txt?_rsc=abc`, mode: 'cors' });
+    expect(await (value as Response).text()).toBe('cached');
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  test('opening the app uses the cached page at once', async () => {
+    stubCaches({ '/reports/': 'cached page' });
+    const net = vi.fn();
+    vi.stubGlobal('fetch', net);
+    const { value } = await runFetch(loadWorker(ORIGIN), { url: `${ORIGIN}/reports/` });
+    expect(await (value as Response).text()).toBe('cached page');
+    expect(net).not.toHaveBeenCalled();
+  });
+
+  test('an uncached page on a hanging network falls back to the dashboard after the timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      stubCaches({ '/dashboard/': 'cached page' });
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))); // never answers
+      const pending = runFetch(loadWorker(ORIGIN), { url: `${ORIGIN}/reports/` });
+      await vi.advanceTimersByTimeAsync(2600);
+      const { value } = await pending;
+      expect(await (value as Response).text()).toBe('cached page');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('the update check, the worker itself and the quote relay are never intercepted', async () => {
+    stubCaches({});
+    vi.stubGlobal('fetch', vi.fn());
+    const scope = loadWorker(ORIGIN);
+    for (const path of ['/build.json', '/sw.js', '/precache.json', '/.netlify/functions/quote']) {
+      const { intercepted } = await runFetch(scope, { url: `${ORIGIN}${path}`, mode: 'cors' });
+      expect(intercepted, path).toBe(false);
+    }
+  });
+
+  test('install saves the listed files and prunes hashed files the build no longer has', async () => {
+    const { puts, deleted } = stubCaches({ '/_next/static/chunks/old.js': 'x', '/_next/static/media/f.woff2': 'y' });
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => (u === '/precache.json'
+      ? new Response(JSON.stringify({
+        files: ['/dashboard/', '/dashboard/index.txt', '/_next/static/chunks/new.js'],
+        keep: ['/_next/static/chunks/new.js', '/_next/static/media/f.woff2'],
+      }), { status: 200 })
+      : new Response('body', { status: 200 }))));
+    const scope = loadWorker(ORIGIN);
+    let done: Promise<unknown> = Promise.resolve();
+    scope.handlers.install({ waitUntil: (p: Promise<unknown>) => { done = p; } });
+    await done;
+    expect(puts.sort()).toEqual(['/_next/static/chunks/new.js', '/dashboard/', '/dashboard/index.txt']);
+    expect(deleted).toEqual(['/_next/static/chunks/old.js']); // the font saved on first use stays
   });
 });

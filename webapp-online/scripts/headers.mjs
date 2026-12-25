@@ -46,6 +46,15 @@ export function headersFile(gatewayUrl, { google = false } = {}) {
   return `/_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+/banks/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/instrument_master.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
