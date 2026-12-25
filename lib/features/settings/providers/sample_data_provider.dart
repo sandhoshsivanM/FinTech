@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/default_categories.dart';
 import '../../../core/di/data_providers.dart';
+import 'package:khazana_domain/entities/account.dart';
 import 'package:khazana_domain/entities/budget.dart';
 import 'package:khazana_domain/entities/category.dart';
 import 'package:khazana_domain/entities/goal.dart';
@@ -13,6 +14,8 @@ import 'package:khazana_domain/entities/liability.dart';
 import 'package:khazana_domain/entities/recurring_rule.dart';
 import 'package:khazana_domain/entities/transaction.dart';
 import '../../accounts/providers/account_providers.dart';
+import '../../accounts/providers/transfer_providers.dart';
+import '../../accounts/services/ledger_writer.dart';
 import '../../investments/providers/portfolio_providers.dart';
 
 const _uuid = Uuid();
@@ -74,11 +77,26 @@ class SampleDataLoader {
           .firstWhere((c) => c.name == name, orElse: () => categories.first)
           .id;
 
+      // A salary account, so the demo has two accounts to move money between
+      // (Transfer and every account picker offered only Cash) and the money
+      // reads the way most people hold it: salary and bills in the bank, small
+      // everyday spends in cash. Named like the web sample's.
+      final bank = Account(
+        id: 'acct-${_uuid.v4()}',
+        vaultId: vaultId,
+        name: 'HDFC Salary',
+        type: AccountType.asset,
+        subtype: 'bank',
+        openingBalance: Decimal.zero,
+      );
+      await _ref.read(accountRepositoryProvider).save(bank);
+
       Future<void> txn(String amount, TxnType type, String category, int dAgo,
-          {String? merchant, String? note}) async {
+          {String? merchant, String? note, bool inBank = false}) async {
         final t = Txn(
           id: _uuid.v4(),
           vaultId: vaultId,
+          accountId: inBank ? bank.id : null,
           amount: _d(amount),
           type: type,
           categoryId: cat(category),
@@ -93,18 +111,20 @@ class SampleDataLoader {
 
       // 2. Opening savings + 3 months of salary → healthy net worth.
       await txn('2400000', TxnType.income, 'Salary', 95,
-          merchant: 'Opening balance', note: 'Accumulated savings');
+          merchant: 'Opening balance', note: 'Accumulated savings', inBank: true);
       for (final dAgo in [60, 30, 1]) {
-        await txn('90000', TxnType.income, 'Salary', dAgo, merchant: 'Employer');
+        await txn('90000', TxnType.income, 'Salary', dAgo,
+            merchant: 'Employer', inBank: true);
       }
 
       // 3. Recurring-style expenses across ~3 months.
       for (final dAgo in [62, 32, 2]) {
-        await txn('25000', TxnType.expense, 'Rent', dAgo, merchant: 'Landlord');
+        await txn('25000', TxnType.expense, 'Rent', dAgo,
+            merchant: 'Landlord', inBank: true);
         await txn('1240', TxnType.expense, 'Utilities', dAgo,
-            merchant: 'Electricity');
+            merchant: 'Electricity', inBank: true);
         await txn('649', TxnType.expense, 'Entertainment', dAgo,
-            merchant: 'Netflix');
+            merchant: 'Netflix', inBank: true);
       }
 
       // 4. Everyday spending (variety for category breakdown + recent list).
@@ -124,9 +144,23 @@ class SampleDataLoader {
         ['1500', 'Shopping', 52, 'Decathlon'],
         ['600', 'Health', 70, 'Clinic'],
       ];
+      // Card and online buys are paid from the bank; the rest is cash.
+      const fromBank = {'Amazon', 'Myntra', 'Decathlon', 'BigBasket'};
       for (final s in spends) {
         await txn(s[0] as String, TxnType.expense, s[1] as String, s[2] as int,
-            merchant: s[3] as String);
+            merchant: s[3] as String, inBank: fromBank.contains(s[3]));
+      }
+      // The cash those spends came out of: two ATM withdrawals, as transfers
+      // (money moved between your own accounts, not spending). Without them
+      // Cash would sit below zero in the demo.
+      for (final dAgo in [75, 20]) {
+        await _ref.read(transferActionsProvider).save(
+              amount: _d('4000'),
+              fromAccountId: bank.id,
+              toAccountId: LedgerWriter.cashId(vaultId),
+              date: daysAgo(dAgo),
+              note: 'ATM withdrawal',
+            );
       }
 
       // 5. Investments — written to the lot model (instruments + trades +

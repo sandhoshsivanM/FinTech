@@ -75,6 +75,10 @@ Future<void> _showAddAccount(BuildContext context, WidgetRef ref) async {
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
+        // With the keyboard up the dialog has about half the screen; without
+        // this the fields overflowed it by 126 px and Balance sat under the
+        // buttons.
+        scrollable: true,
         title: InfoHint.titled(const Text('Add account'), 'accounts.form'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 380),

@@ -181,6 +181,30 @@ void main() {
 
     expect(repo.saved.single.openingBalance, Decimal.zero);
   });
+
+  testWidgets('the add box fits a phone with the keyboard up', (tester) async {
+    // A 390-wide phone with the keyboard taking the lower half leaves about
+    // 420 points; the dialog overflowed that by 126 px and Balance sat under
+    // the buttons.
+    tester.view.physicalSize = const Size(390, 420);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _RecordingAccountRepo();
+    await tester.pumpWidget(harness(repo: repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add your first account'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'SBI');
+    await tester.enterText(find.widgetWithText(TextField, 'Balance today'), '500');
+    final add = find.widgetWithText(FilledButton, 'Add');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(repo.saved.single.name, 'SBI');
+  });
 }
 
 class _RecordingAccountRepo implements IAccountRepository {

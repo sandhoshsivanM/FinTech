@@ -16,6 +16,7 @@ import '../../../core/security/vault_state.dart';
 import '../../attachments/providers/attachment_providers.dart';
 import '../../import/backup_service.dart';
 import '../ledger_file.dart';
+import '../../reports/providers/dashboard_providers.dart';
 import 'fx_providers.dart';
 
 final backupServiceProvider =
@@ -200,6 +201,11 @@ class SettingsActions {
   /// Written to the temporary directory, not documents, so a plaintext copy
   /// of the books is not left behind next to the vault.
   Future<String> exportLedger(LedgerFormat format) async {
+    // Belt and braces with the disabled tile: ghost mode means amounts stay
+    // hidden, and this file is every amount in plain text.
+    if (_ref.read(ghostModeProvider)) {
+      throw StateError('Turn off ghost mode to export the ledger.');
+    }
     final db = _ref.read(databaseProvider);
     final vaultId = _ref.read(currentVaultIdProvider);
     final (accounts, postings, txns, categories, transfers) = await (

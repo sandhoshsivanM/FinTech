@@ -25,6 +25,7 @@ import '../../../presentation/tour_overlay.dart';
 import '../../../core/feedback/feedback_mail.dart';
 import '../providers/sample_data_provider.dart';
 import '../providers/settings_providers.dart';
+import '../../reports/providers/dashboard_providers.dart';
 import 'help_feedback_tiles.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -421,11 +422,19 @@ class _SettingsBody extends ConsumerWidget {
                 shareText: '$kAppName encrypted backup',
               ),
             ),
+            // Ghost mode hides every amount on screen; a plain-text file of
+            // every entry would hand them all over. The web gates its exports
+            // the same way.
             ListTile(
               key: const Key('export-ledger'),
               leading: const Icon(Icons.description_outlined),
               title: const Text('Export ledger as plain text'),
-              subtitle: const Text('Beancount or hledger · not encrypted'),
+              subtitle: Text(
+                ref.watch(ghostModeProvider)
+                    ? 'Turn off ghost mode to export: the file holds the amounts it is hiding'
+                    : 'Beancount or hledger · not encrypted',
+              ),
+              enabled: !ref.watch(ghostModeProvider),
               onTap: () => _exportLedger(context, actions),
             ),
             ListTile(
