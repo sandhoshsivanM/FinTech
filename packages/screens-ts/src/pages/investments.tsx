@@ -448,7 +448,7 @@ export default function PortfolioPage() {
       </StaggerItem>
 
       {/* ---- Four allocation donuts ----------------------------------------- */}
-      <div className="grid gap-5 min-w-0 grid-cols-[repeat(auto-fit,minmax(0,1fr))] min-[900px]:grid-cols-2 min-[1400px]:grid-cols-4">
+      <div className="grid gap-5 min-w-0 grid-cols-1 min-[600px]:grid-cols-2 min-[1400px]:grid-cols-4">
         <StaggerItem>
           <Panel align="start" title="Portfolio Allocation" info="investments.portfolioAllocation" sub="by current value">
             <Donut segments={topSegs('current')} size={148} stroke={20} maxSlices={7}
@@ -488,7 +488,7 @@ export default function PortfolioPage() {
       </div>
 
       {/* ---- Gainers / losers / P&L charts ---------------------------------- */}
-      <div className="grid gap-5 min-w-0 grid-cols-[repeat(auto-fit,minmax(0,1fr))] min-[900px]:grid-cols-2 min-[1400px]:grid-cols-4">
+      <div className="grid gap-5 min-w-0 grid-cols-1 min-[600px]:grid-cols-2 min-[1400px]:grid-cols-4">
         <StaggerItem>
           <Panel title="Top 5 Gainers" info="investments.topGainers" sub="overall return %" icon={<ArrowUpRight size={15} className="text-success" />}>
             <RankBars rows={gainers.map((r) => ({ key: r.id, label: r.symbol, sub: r.sector, value: r.pnlPct }))}

@@ -12,7 +12,10 @@ export default function manifest(): MetadataRoute.Manifest {
     name: APP_TITLE,
     short_name: APP_NAME,
     description: 'Offline-first, private personal finance & wealth management. Your data never leaves this device.',
-    start_url: '/',
+    // Straight to the dashboard: `/` is a client-side hop that paints nothing
+    // and then loads a second route, which a cold home-screen launch on an
+    // iPhone felt as seconds of blank screen.
+    start_url: '/dashboard/',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait-primary',
