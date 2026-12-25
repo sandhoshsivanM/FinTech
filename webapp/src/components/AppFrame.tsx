@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { APP_VERSION, useApp } from '@/lib/store';
 import { VaultGate } from './VaultGate';
+import { BrandMark } from './BrandMark';
 import { Shell } from './Shell';
 import { AutoLock } from './AutoLock';
 import { ConfirmProvider } from '@khazana/screens/components/Confirm';
@@ -67,7 +68,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   if (demoEntry) return <>{children}</>;
   if (status === 'loading') {
-    return <div className="min-h-screen grid place-items-center text-muted">Loading…</div>;
+    // The mark, where the PIN screen will draw it, rather than a word: this is
+    // the first thing a home-screen launch paints, and it should read as the
+    // app opening, not as a blank page that has yet to load.
+    return (
+      <div className="min-h-screen grid place-items-center" role="status" aria-label="Opening Khazana">
+        <BrandMark size={96} priority />
+      </div>
+    );
   }
   // `reducedMotion="user"` honours the OS setting for every Framer animation in
   // the tree, so individual components never have to check it themselves.

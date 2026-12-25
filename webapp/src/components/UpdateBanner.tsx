@@ -53,10 +53,49 @@ function useOutdated(): boolean {
   return outdated;
 }
 
-/** On the PIN screen: silently move to the latest build. */
+/**
+ * Resolves once no newer service worker is still installing.
+ *
+ * The worker serves this build's saved pages until the next build has finished
+ * saving its own. Reloading before then lands on the same old pages, and the
+ * check would fire again five seconds later: on mobile data the PIN screen kept
+ * restarting under the person typing into it. Capped, so a worker that never
+ * finishes cannot hold the update back for good.
+ */
+export async function workerSettled(timeoutMs = 60_000): Promise<void> {
+  const reg = await navigator.serviceWorker?.getRegistration?.().catch(() => undefined);
+  const w = reg?.installing ?? reg?.waiting;
+  if (!w) return;
+  await new Promise<void>((resolve) => {
+    const done = () => { clearTimeout(t); resolve(); };
+    const t = setTimeout(done, timeoutMs);
+    w.addEventListener('statechange', () => {
+      if (w.state === 'activated' || w.state === 'redundant') done();
+    });
+  });
+}
+
+/** True while someone is typing into, or has typed into, a field. */
+export function isTyping(doc: Document = document): boolean {
+  if (doc.activeElement instanceof HTMLInputElement) return true;
+  return Array.from(doc.querySelectorAll('input')).some((i) => i.value !== '');
+}
+
+/** On the PIN screen: move to the latest build, but never under a typing hand. */
 export function ReloadIfOutdated() {
   const outdated = useOutdated();
-  useEffect(() => { if (outdated) location.reload(); }, [outdated]);
+  useEffect(() => {
+    if (!outdated) return;
+    let alive = true;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    void workerSettled().then(() => {
+      if (!alive) return;
+      if (!isTyping()) { location.reload(); return; }
+      // Unlocking unmounts this, and the banner takes over from there.
+      poll = setInterval(() => { if (!isTyping()) location.reload(); }, 2_000);
+    });
+    return () => { alive = false; if (poll) clearInterval(poll); };
+  }, [outdated]);
   return null;
 }
 
