@@ -166,13 +166,31 @@ export function classifyHolding(
   };
 }
 
-/** Fetches the bundled master. A failure degrades to "no classification". */
-export async function loadInstrumentMaster(): Promise<InstrumentMaster> {
-  try {
-    const res = await fetch('/instrument_master.json');
-    if (!res.ok) return EMPTY_MASTER;
-    return parseInstrumentMaster(await res.json());
-  } catch {
-    return EMPTY_MASTER;
+let loaded: Promise<InstrumentMaster> | null = null;
+
+/**
+ * Fetches the bundled master, once per session: Dashboard, Holdings,
+ * Investments and Analytics all ask for it on every mount, and it never changes
+ * within a build. A failure degrades to "no classification" and is retried on
+ * the next call rather than remembered.
+ */
+export function loadInstrumentMaster(): Promise<InstrumentMaster> {
+  if (!loaded) {
+    loaded = (async () => {
+      try {
+        const res = await fetch('/instrument_master.json');
+        if (!res.ok) throw new Error(`instrument master: HTTP ${res.status}`);
+        return parseInstrumentMaster(await res.json());
+      } catch {
+        loaded = null;
+        return EMPTY_MASTER;
+      }
+    })();
   }
+  return loaded;
+}
+
+/** Test seam: forget the memoised master. */
+export function resetInstrumentMasterCache(): void {
+  loaded = null;
 }
