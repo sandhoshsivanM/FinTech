@@ -374,7 +374,7 @@ export function useChartBoardWidgets({ month, now, netWorth, investments, liabil
               const pct = Math.round(g.fraction * 100);
               const by = g.goal.targetDate ? new Date(g.goal.targetDate) : null;
               return (
-                <li key={g.goal.id} className="grid grid-cols-[40px_1fr] gap-x-3 gap-y-0.5">
+                <li key={g.goal.id} className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 gap-y-0.5">
                   <span className="row-span-3 w-10 h-10 rounded-[12px] bg-card-2 shadow-[var(--shadow-1)] grid place-items-center text-ink-soft">
                     {GOAL_ICON[g.goal.goalType]}
                   </span>

@@ -45,6 +45,12 @@ export interface ShellConfig {
   actions?: ReactNode;
   /** Top-bar controls after the privacy (ghost) toggle, before the profile menu. */
   end?: ReactNode;
+  /**
+   * A row of its own under the top bar below 900px, where the bar has no room
+   * for anything wider than an icon. It scrolls with the page: screens stick
+   * their own headings at the bar's height.
+   */
+  banner?: ReactNode;
   /** Extra rows at the foot of the profile menu; call `close` to dismiss it. */
   profileMenuExtra?: (close: () => void) => ReactNode;
   /** Rendered once inside the shell, e.g. the guided tour. */
@@ -135,6 +141,11 @@ export function ShellFrame({ children, ...config }: { children: ReactNode } & Sh
       {/* Main column */}
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar title={title} home={path.startsWith('/dashboard')} onMenu={() => setDrawer(true)} onRail={toggleRail} />
+        {config.banner && (
+          <div className={clsx('min-[900px]:hidden px-4 py-2 border-b border-line', path.startsWith('/dashboard') && 'topbar-home')}>
+            {config.banner}
+          </div>
+        )}
         {/* Bottom padding clears the floating bar (and its raised +) below 900px. */}
         <main className="flex-1 px-4 min-[900px]:px-8 py-6 pb-32 min-[900px]:pb-10">
           <div className="mx-auto max-w-[1560px]">
@@ -178,7 +189,7 @@ function Greeting() {
   }, []);
   return (
     <span className="min-[900px]:hidden min-w-0 leading-tight">
-      <span className="block fs-11.5 text-muted">{hello},</span>
+      <span className="block fs-11.5 text-muted truncate">{hello},</span>
       <span className="block font-semibold tracking-tight truncate">
         {name ?? 'there'} <Hand size={15} aria-hidden className="inline -mt-0.5 ml-0.5 text-gold" />
       </span>
@@ -194,7 +205,7 @@ function TopBar({ title, home, onMenu, onRail }: { title: string; home: boolean;
   return (
     <header className={clsx('sticky top-0 z-30 flex items-center gap-2 px-4 min-[900px]:px-8 h-16 border-b border-line glass-panel', home && 'topbar-home')}>
       <button
-        className="min-[900px]:hidden focus-ring w-9 h-9 grid place-items-center rounded-[var(--radius-card)] text-ink-soft hover:bg-fill"
+        className="min-[900px]:hidden focus-ring w-9 h-9 shrink-0 grid place-items-center rounded-[var(--radius-card)] text-ink-soft hover:bg-fill"
         onClick={onMenu}
         aria-label="Open navigation"
       >
@@ -629,6 +640,7 @@ function ProfileMenu() {
             >
               <Settings size={15} /> Settings
             </Link>
+            <ThemeRow />
             {cfg.profileMenuExtra?.(() => setOpen(false))}
           </div>
         </>
@@ -710,15 +722,38 @@ function MarketStatusCard() {
 }
 
 
-function ThemeToggle() {
+const THEME_LABEL: Record<ThemeChoice, string> = { light: 'Light', dark: 'Dark', system: 'System' };
+
+/** Steps through light → dark → system. */
+function useThemeCycle() {
   const theme = useApp((s) => s.theme);
   const setTheme = useApp((s) => s.setTheme);
   const order: ThemeChoice[] = ['light', 'dark', 'system'];
   const next = () => setTheme(order[(order.indexOf(theme) + 1) % order.length]);
   const Icon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
+  return { theme, next, Icon };
+}
+
+/** The top-bar button. Below 480px the bar has no room; `ThemeRow` takes over. */
+function ThemeToggle() {
+  const { theme, next, Icon } = useThemeCycle();
   return (
-    <IconBtn data-tour="theme" onClick={next} label={`Theme: ${theme} (click to change)`}>
+    <IconBtn data-tour="theme" onClick={next} label={`Theme: ${theme} (click to change)`} className="hidden min-[480px]:grid">
       <Icon size={17} />
     </IconBtn>
+  );
+}
+
+/** The same control in the profile menu, on phones too narrow for the button. */
+function ThemeRow() {
+  const { theme, next, Icon } = useThemeCycle();
+  return (
+    <button
+      type="button"
+      onClick={next}
+      className="min-[480px]:hidden w-full flex items-center gap-2 px-2.5 py-2 rounded-[var(--radius-card)] fs-13 font-medium text-ink-soft hover:bg-fill transition-colors text-left"
+    >
+      <Icon size={15} /> Theme: {THEME_LABEL[theme]}
+    </button>
   );
 }

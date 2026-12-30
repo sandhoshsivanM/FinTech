@@ -14,7 +14,7 @@ import { exitDemo } from '@/lib/demoVault';
 export function DemoSessionBar({ compact = false }: { compact?: boolean }) {
   const [leaving, setLeaving] = useState(false);
   return (
-    <div className="flex items-center gap-2 min-w-0">
+    <div className="flex flex-wrap items-center gap-2 min-w-0">
       <DemoBadge label="Demo" title="Demo — sample data only. Starts fresh each visit." />
       {!compact && (
         <span className="fs-12 text-muted truncate">Sample data only. Starts fresh each visit.</span>
@@ -22,7 +22,7 @@ export function DemoSessionBar({ compact = false }: { compact?: boolean }) {
       <button
         onClick={() => { setLeaving(true); void exitDemo(); }}
         disabled={leaving}
-        className="focus-ring shrink-0 rounded-full px-3 py-1 fs-12 font-semibold border border-line-strong text-ink hover:border-accent disabled:opacity-60"
+        className="focus-ring ml-auto min-[900px]:ml-0 shrink-0 rounded-full px-3 py-1 fs-12 font-semibold border border-line-strong text-ink hover:border-accent disabled:opacity-60"
       >
         {leaving ? 'Leaving…' : 'Exit demo'}
       </button>

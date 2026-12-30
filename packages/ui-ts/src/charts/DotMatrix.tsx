@@ -43,11 +43,11 @@ export function DotMatrix({ groups, ariaLabel }: { groups: DotGroup[]; ariaLabel
                 hover === gi ? 'text-ink' : 'text-muted')}>
                 {Math.round(g.fraction * 100)}%
               </span>
-              <span className="grid grid-flow-col gap-[3px]" style={{ gridTemplateRows: `repeat(${ROWS}, 7px)`, gridAutoColumns: '7px' }}>
+              <span className="grid grid-flow-col [--dot:7px] max-[359px]:[--dot:5px] gap-[3px] max-[359px]:gap-[2px]" style={{ gridTemplateRows: `repeat(${ROWS}, var(--dot))`, gridAutoColumns: 'var(--dot)' }}>
                 {Array.from({ length: n }, (_, i) => (
                   <span
                     key={i}
-                    className="w-[7px] h-[7px] rounded-full"
+                    className="w-[var(--dot)] h-[var(--dot)] rounded-full"
                     style={{ background: i < filled ? g.color : `color-mix(in srgb, ${g.color} 16%, transparent)` }}
                   />
                 ))}

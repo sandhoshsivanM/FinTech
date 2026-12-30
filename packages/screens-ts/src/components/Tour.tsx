@@ -29,7 +29,7 @@ const STEPS: Step[] = [
   { sel: '[data-tour="nav-settings"]', title: 'Settings', body: 'Appearance (themes & accents), profiles, encrypted backup/restore, display currency, and erase-data.' },
   { sel: '[data-tour="profile"]', title: 'Profiles', body: 'Keep separate, fully-isolated books for yourself, your spouse, or a business. Switch anytime from here.' },
   { sel: '[data-tour="ghost"]', title: 'Privacy mode', body: 'One tap hides every amount on screen. Your data never leaves this device, ever.' },
-  { sel: '[data-tour="theme"]', title: 'Make it yours', body: 'Switch light / dark / system here, and pick an accent colour in Settings → Appearance.' },
+  { sel: '[data-tour="theme"]', title: 'Make it yours', body: 'Switch light / dark / system from the top bar (on a phone, from the profile menu), and pick an accent colour in Settings → Appearance.' },
 ];
 
 const DONE_KEY = 'khazana-tour-done';
@@ -105,8 +105,8 @@ export function Tour({ overrides }: { overrides?: Record<string, Partial<TourSte
   const last = i === STEPS.length - 1;
   const finish = () => { lsSet(DONE_KEY, '1'); setRunning(false); };
 
-  const W = 320;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 800;
+  const W = Math.min(320, vw - 24);
   const vh = typeof window !== 'undefined' ? window.innerHeight : 600;
   // When pinned to a control: below it if room, else above. When centered: middle.
   const below = rect ? rect.bottom + 200 < vh : true;
