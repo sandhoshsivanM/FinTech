@@ -1,7 +1,8 @@
 /**
  * Progress as a row of dots — the goal track. Reads as "how many steps in",
  * which suits a savings goal better than a bar's implied precision. The dot
- * count is fixed so every goal's track lines up with the one above it.
+ * count is fixed so every goal's track lines up with the one above it; dots are
+ * 7px and shrink together when the row is too narrow for that.
  */
 export function DotProgress({ fraction, color = 'var(--data-blue)', dots = 28, label }: {
   /** 0–1; clamped. */
@@ -17,7 +18,7 @@ export function DotProgress({ fraction, color = 'var(--data-blue)', dots = 28, l
       {Array.from({ length: dots }, (_, i) => (
         <span
           key={i}
-          className="w-[7px] h-[7px] rounded-full shrink-0"
+          className="flex-1 min-w-0 max-w-[7px] aspect-square rounded-full"
           style={{ background: i < filled ? color : `color-mix(in srgb, ${color} 16%, transparent)` }}
         />
       ))}

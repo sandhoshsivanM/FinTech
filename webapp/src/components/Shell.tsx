@@ -106,13 +106,15 @@ export function Shell({ children }: { children: ReactNode }) {
       footerNote="Encrypted on this device"
       actions={(
         <>
-          {/* Only in a "Try demo" tab: labels the sample vault and offers the way out. */}
-          {inDemo() && <DemoSessionBar compact />}
+          {/* Only in a "Try demo" tab: labels the sample vault and offers the way out.
+              Below 900px it is the banner under the bar instead. */}
+          {inDemo() && <div className="hidden min-[900px]:block shrink-0"><DemoSessionBar compact /></div>}
           <RefreshButton />
           <ExportButton />
           <NotificationsMenu useDriver={useNotificationDriver} />
         </>
       )}
+      banner={inDemo() && <DemoSessionBar compact />}
       end={<IconBtn label="Lock vault" onClick={lock}><Lock size={16} /></IconBtn>}
       overlays={<Tour />}
     >

@@ -405,7 +405,7 @@ export default function DashboardPage() {
                 {snapshots.length >= 2 ? `${snapshots.length} recorded snapshots` : 'Recorded once a day when you open Khazana'}
               </p>
             </div>
-            <span className="ml-auto">
+            <span className="ml-auto min-w-0 max-w-full">
               <Segmented
                 value={range}
                 onChange={setRange}
@@ -453,7 +453,7 @@ export default function DashboardPage() {
           <section className="card h-full">
             <div className="flex items-center gap-3 flex-wrap px-5 py-4 border-b border-line">
               <CardTitle info="dashboard.allocation" className="fs-16 font-medium tracking-[-0.01em]">Allocation</CardTitle>
-              <span className="ml-auto">
+              <span className="ml-auto min-w-0 max-w-full">
                 <Segmented
                   value={allocDim}
                   onChange={setAllocDim}
@@ -488,7 +488,7 @@ export default function DashboardPage() {
               <CardTitle info="dashboard.movers" className="fs-16 font-medium tracking-[-0.01em]">Movers</CardTitle>
               <p className="text-xs text-muted mt-0.5">By return since purchase</p>
             </div>
-            <div className="p-5 grid gap-5">
+            <div className="p-5 grid grid-cols-1 gap-5">
               {[['Best', gainers, true] as const, ['Weakest', losers, false] as const].map(([title, list, up]) => (
                 <div key={title}>
                   <div className="flex items-center gap-2 mb-2.5">
@@ -498,7 +498,7 @@ export default function DashboardPage() {
                   {list.length === 0 ? (
                     <p className="fs-12.5 text-muted py-2">Nothing {up ? 'above' : 'below'} cost.</p>
                   ) : (
-                    <div className="grid gap-2.5">
+                    <div className="grid grid-cols-1 gap-2.5">
                       {list.map((v) => (
                         <div key={v.holding.id} className="flex items-center gap-3">
                           <span className={`w-8 h-8 shrink-0 rounded-[var(--radius-card)] grid place-items-center ${up ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>

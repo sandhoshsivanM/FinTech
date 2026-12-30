@@ -118,7 +118,7 @@ function Side({ title, lines, total, color, money }: {
   money: (v: Decimal) => string;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <div role="heading" aria-level={3} className="text-xs font-medium text-muted">{title}</div>
       {lines.length === 0 ? (
         <p className="mt-2 text-sm text-muted">None recorded.</p>

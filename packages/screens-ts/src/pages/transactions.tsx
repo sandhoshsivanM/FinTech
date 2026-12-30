@@ -251,7 +251,7 @@ export default function TransactionsPage() {
         info="transactions.page"
         subtitle={`${txns.length} transaction${txns.length !== 1 ? 's' : ''}${transfers.length > 0 ? ` · ${transfers.length} transfer${transfers.length !== 1 ? 's' : ''}` : ''}`}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Link href="/rules" className={buttonClass('secondary')}>
               <Wand2 size={15} /> Rules
             </Link>
