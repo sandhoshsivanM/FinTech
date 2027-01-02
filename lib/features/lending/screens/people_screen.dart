@@ -65,12 +65,6 @@ class _PeopleBody extends ConsumerWidget {
       runSpacing: AppSpacing.sm,
       children: [
         FilledButton.icon(
-          key: const ValueKey('split-a-bill'),
-          onPressed: () => context.push(Routes.splitBill),
-          icon: const Icon(Icons.call_split_rounded),
-          label: const Text('Split a bill'),
-        ),
-        OutlinedButton.icon(
           key: const ValueKey('lend'),
           onPressed: () => context.push(Routes.loan),
           icon: const Icon(Icons.handshake_outlined),
@@ -89,9 +83,9 @@ class _PeopleBody extends ConsumerWidget {
           icon: Icons.handshake_outlined,
           title: 'Nobody owes you anything',
           message:
-              'Paid a bill for friends, or lent someone money? Record it here '
-              'and Khazana keeps track of what is still to come back. It is '
-              'not counted as your spending.',
+              'Lent someone money? Record it here and Khazana keeps track of '
+              'what is still to come back. It is not counted as your '
+              'spending. Bills you split in Activity show up here too.',
           action: actions,
         ),
       );

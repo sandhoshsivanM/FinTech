@@ -57,7 +57,7 @@ describe('Split a bill', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(putMany).toHaveBeenCalled());
     expect(amounts()).toEqual([['txn', '33.34'], ['transfer', '33.33'], ['transfer', '33.33'], ['splitBill', '100.00']]);
-    expect(router.push).toHaveBeenCalledWith('/accounts');
+    expect(router.push).toHaveBeenCalledWith('/transactions');
   });
 
   test('amounts that do not add up say so and save nothing', async () => {

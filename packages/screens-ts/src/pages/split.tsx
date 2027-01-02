@@ -152,7 +152,7 @@ export default function SplitPage() {
       const plan = planSplitBill(api.getState(), input, { now: Date.now(), uid });
       await putMany(plan.puts, plan.removes);
       lsSet(LAST_ACCOUNT_KEY, input.accountId);
-      router.push(editing || from ? '/transactions' : '/accounts');
+      router.push('/transactions');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save this bill.');
     } finally {

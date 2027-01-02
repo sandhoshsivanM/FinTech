@@ -259,18 +259,34 @@ class _TransactionList extends ConsumerWidget {
       TransactionError(:final message) => Center(child: Text(message)),
       TransactionData(:final transactions) => Column(
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.lg),
-              child: InfoHint.titled(
-                Text(
-                  'Cash flow',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.md,
+            ),
+            // Wraps the button under the title when large text needs the room.
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  InfoHint.titled(
+                    Text(
+                      'Cash flow',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    'transactions.page',
                   ),
-                ),
-                'transactions.page',
+                  OutlinedButton.icon(
+                    key: const ValueKey('split-a-bill'),
+                    onPressed: () => context.push(Routes.splitBill),
+                    icon: const Icon(Icons.call_split_rounded),
+                    label: const Text('Split a bill'),
+                  ),
+                ],
               ),
             ),
           ),
