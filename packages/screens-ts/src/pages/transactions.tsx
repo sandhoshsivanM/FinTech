@@ -12,6 +12,7 @@ import { D } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
 import { STORE, type Transfer, type Txn, type TxnType } from '@khazana/domain/types';
 import { moneyAccounts } from '@khazana/domain/accountLedger';
+import { billOf } from '@khazana/domain/splitBill';
 import { PageIntro, Button, Segmented, Input, Select, EmptyState, GlassCard, buttonClass } from '@khazana/ui/ui';
 import { useConfirm } from '@khazana/screens/components/Confirm';
 import { BudgetStrip } from '@khazana/screens/components/BudgetStrip';
@@ -83,6 +84,7 @@ export default function TransactionsPage() {
   const txns = useApp((s) => s.txns);
   const toReview = useApp((s) => s.pendingCaptures.filter(isPendingCapture).length);
   const transfers = useApp((s) => s.transfers);
+  const splitBills = useApp((s) => s.splitBills);
   const categories = useApp((s) => s.categories);
   const accounts = useApp((s) => s.accounts);
   const activeProfileId = useApp((s) => s.activeProfileId);
@@ -180,7 +182,12 @@ export default function TransactionsPage() {
 
   async function handleDelete(e: Entry) {
     const isTransfer = e.kind === 'transfer';
-    if (!(await confirm({
+    const bill = isTransfer ? billOf(splitBills, STORE.transfer, e.transfer) : billOf(splitBills, STORE.txn, e.txn);
+    if (!(await confirm(bill ? {
+      title: `Delete the whole ${bill.title} bill?`,
+      message: 'This is part of a bill you split. Your share and what your friends owe for it go too. Money they already paid back stays recorded.',
+      confirmLabel: 'Delete bill', danger: true,
+    } : {
       title: isTransfer ? 'Delete this transfer?' : 'Delete this transaction?',
       message: isTransfer ? 'Both account balances move back.' : undefined,
       confirmLabel: 'Delete', danger: true,

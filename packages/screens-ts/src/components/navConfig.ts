@@ -127,6 +127,7 @@ export const BOTTOM_NAV: NavItem[] = [
 export const TITLES: Record<string, string> = {
   ...Object.fromEntries(NAV_ITEMS.map((n) => [n.href, n.label])),
   '/add': 'Add Transaction',
+  '/split': 'Split a bill',
 };
 
 /** True when `href` is the active destination for `path`. */

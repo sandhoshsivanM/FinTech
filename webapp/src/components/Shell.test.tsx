@@ -51,11 +51,11 @@ const ALL_ROUTES = [
   // Web-only, added with the platform redesign.
   '/analytics', '/holdings', '/watchlist', '/markets', '/dividends', '/tax',
   '/news', '/alerts', '/help', '/import', '/diagnostics', '/reconcile',
-  '/capture', '/allocation', '/sips', '/rules',
+  '/capture', '/allocation', '/sips', '/rules', '/split',
 ];
 
 /** Reached from within a parent screen, so they get no nav row of their own. */
-const NAV_EXEMPT = ['/add', '/rules'];
+const NAV_EXEMPT = ['/add', '/rules', '/split'];
 
 beforeEach(cleanup);
 

@@ -551,6 +551,27 @@ export interface Transfer {
   updatedAt?: number;
   /** Ticked off against a bank statement — see `Txn.cleared`. */
   cleared?: boolean;
+  /** Set when this is a friend's share of a bill you paid. */
+  splitBillId?: string | null;
+}
+
+/**
+ * A bill you paid in full for yourself and friends. Your share is the expense
+ * `txnId`; each friend's is a `Transfer` carrying this id. See splitBill.ts.
+ */
+export interface SplitBill {
+  id: string;
+  vaultId: string;
+  profileId?: string;
+  title: string;
+  /** The whole bill, which is what the bank alert shows. */
+  amount: string;
+  accountId: string;
+  /** Your share's transaction id. Kept when you had no share, so none exists. */
+  txnId: string;
+  date: number; // epoch ms
+  createdAt: number;
+  updatedAt?: number;
 }
 
 // ---- Auto-capture drafts (SMS / notification parser, parsed values only) ----
@@ -661,6 +682,7 @@ export const STORE = {
   sipInstalment: 'sipInstalment',
   allocationTarget: 'allocationTarget',
   categoryRule: 'categoryRule',
+  splitBill: 'splitBill',
 } as const;
 
 // Entity types that are scoped to the active profile (category & profile are vault-wide).
@@ -669,5 +691,5 @@ export const PROFILE_SCOPED: string[] = [
   STORE.liability, STORE.recurring, STORE.insurance, STORE.snapshot,
   STORE.account, STORE.posting, STORE.transfer, STORE.pendingCapture, STORE.attachment,
   STORE.watchItem, STORE.dividend, STORE.alert, STORE.importBatch, STORE.lot,
-  STORE.sipPlan, STORE.sipInstalment, STORE.allocationTarget,
+  STORE.sipPlan, STORE.sipInstalment, STORE.allocationTarget, STORE.splitBill,
 ];

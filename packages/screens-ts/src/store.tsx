@@ -19,7 +19,7 @@ import { useStore, type StoreApi } from 'zustand';
 import type {
   Account, Alert, Budget, Category, Dividend, FxRate, Goal, Holding, HoldingLot, ImportBatch,
   Insurance, Liability, NetWorthSnapshot, PendingCapture, Posting, Profile, ProfileKind,
-  RecurringRule, Transfer, Txn, WatchItem,
+  RecurringRule, SplitBill, Transfer, Txn, WatchItem,
 } from '@khazana/domain/types';
 import type { AllocationTargetRecord } from '@khazana/domain/allocation';
 import type { CategoryRule } from '@khazana/domain/types';
@@ -55,6 +55,8 @@ export interface KhazanaData {
   allocationTargets: AllocationTargetRecord[];
   /** Vault-wide, like categories: "Swiggy is Food" whoever spent it. */
   categoryRules: CategoryRule[];
+  /** Bills you paid for friends, newest first. */
+  splitBills: SplitBill[];
   /** Vault-wide, not profile-scoped: an exchange rate is a fact about the world. */
   fxRates: FxRate[];
 }
@@ -80,8 +82,12 @@ export interface KhazanaStore extends KhazanaData {
 
   /** Writes one record (and, for entries, its ledger postings) and reloads. */
   put: (type: string, value: { id: string } & Record<string, unknown>) => Promise<void>;
-  /** Many records as one atomic batch and one reload. */
-  putMany: (entries: { type: string; value: { id: string } & Record<string, unknown> }[]) => Promise<void>;
+  /** Many records as one atomic batch and one reload. `removes` go in the same batch. */
+  putMany: (
+    entries: { type: string; value: { id: string } & Record<string, unknown> }[],
+    removes?: { type: string; id: string }[],
+  ) => Promise<void>;
+  /** Deletes a record. Any part of a split bill takes the whole bill with it. */
   del: (type: string, id: string) => Promise<void>;
   reload: () => Promise<void>;
 

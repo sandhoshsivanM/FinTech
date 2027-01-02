@@ -12,6 +12,7 @@ import { D } from '@khazana/domain/money';
 import { useFmt } from '@khazana/screens/lib/useFmt';
 import { STORE, type TxnType } from '@khazana/domain/types';
 import { moneyAccounts } from '@khazana/domain/accountLedger';
+import { billOf, overpaid } from '@khazana/domain/splitBill';
 import { parseQuickAdd } from '@khazana/domain/nlp';
 import {
   GlassCard, PageIntro, Button, Segmented, Field, Input, Select,
@@ -98,6 +99,7 @@ export default function AddTransactionPage() {
   // Quick-add state
   const [quickText, setQuickText] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [attaching, setAttaching] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
   /** Receipts this edit replaced, deleted once the edit is saved. */
@@ -122,6 +124,13 @@ export default function AddTransactionPage() {
     }
     const state = appApi.getState();
     const t = state.txns.find((x) => x.id === id);
+    const part = t ?? state.transfers.find((x) => x.id === id);
+    // Part of a split bill is corrected as the whole bill, or it stops adding up.
+    const bill = part && billOf(state.splitBills, t ? STORE.txn : STORE.transfer, part);
+    if (bill) {
+      router.replace(`/split?id=${encodeURIComponent(bill.id)}`);
+      return;
+    }
     if (t) {
       setEditId(id);
       setMode(t.type);
@@ -145,6 +154,8 @@ export default function AddTransactionPage() {
     setNote(tr.note ?? '');
     setDate(new Date(tr.date).toISOString().slice(0, 10));
     setCreatedAt(tr.createdAt ?? Date.now());
+    // Once per visit: `router` is only used to leave.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appApi]);
 
   /**
@@ -273,6 +284,18 @@ export default function AddTransactionPage() {
 
   async function handleSave() {
     if (!canSave) return;
+    setSaveError(null);
+    if (mode === 'transfer') {
+      const s = appApi.getState();
+      const over = overpaid(s, {
+        personId: accountId, amount: D(amountRaw.replace(/,/g, '')).toFixed(2),
+        editing: s.transfers.find((t) => t.id === editId),
+      });
+      if (over) {
+        setSaveError(`${over.account.name} owes you ${fmt.money(over.owed)}. Enter that much or less.`);
+        return;
+      }
+    }
 
     const changes = highImpactChanges();
     if (changes.length > 0) {
@@ -525,6 +548,10 @@ export default function AddTransactionPage() {
         {/* An expense that was really a loan to someone: re-record it as a
             transfer to that person, so it stops counting as spending. */}
         {editId && mode === 'expense' && (
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <Link href={`/split?from=${encodeURIComponent(editId)}`} className="focus-ring fs-12.5 font-semibold text-accent hover:underline">
+            Split with friends
+          </Link>
           <button
             type="button"
             onClick={() => {
@@ -536,12 +563,15 @@ export default function AddTransactionPage() {
           >
             This was money I lent
           </button>
+          </div>
         )}
         {convertId && (
           <p role="status" className="fs-12.5 text-muted leading-relaxed">
             Recording this as money lent. Pick who it went to{people.length === 0 && <> (<Link href="/accounts" className="text-accent font-semibold">add the person</Link> first)</>}; the expense is removed when you save.
           </p>
         )}
+
+        {saveError && <p role="alert" className="fs-13 text-danger">{saveError}</p>}
 
         {/* Actions */}
         <div className="flex gap-3 justify-end pt-1">
