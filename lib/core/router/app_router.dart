@@ -53,6 +53,7 @@ abstract final class Routes {
   static const editTransaction = '/app/transactions/edit';
   static const addTransfer = '/app/transactions/transfer';
   static const editTransfer = '/app/transactions/transfer/edit';
+  static const splitBill = '/app/transactions/split';
   static const search = '/app/search';
   static const budget = '/app/budget';
   static const investments = '/app/investments';
@@ -74,7 +75,6 @@ abstract final class Routes {
   static const people = '/app/accounts/people';
   static const person = '/app/accounts/people/person';
   static const loan = '/app/accounts/people/loan';
-  static const splitBill = '/app/accounts/people/split';
   static const recurring = '/app/recurring';
   static const captureInbox = '/app/capture';
   static const calendar = '/app/calendar';
@@ -197,6 +197,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             const TransactionsScreen(),
             children: [
               GoRoute(
+                path: 'split',
+                builder: (context, state) => SplitScreen(
+                  args: state.extra is SplitArgs
+                      ? state.extra as SplitArgs
+                      : const SplitArgs(),
+                ),
+              ),
+              GoRoute(
                 path: 'add',
                 // `?type=income` opens the form on Income — the home screen's
                 // quick actions deep-link here.
@@ -304,14 +312,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                       args: state.extra is LoanArgs
                           ? state.extra as LoanArgs
                           : const LoanArgs(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'split',
-                    builder: (context, state) => SplitScreen(
-                      args: state.extra is SplitArgs
-                          ? state.extra as SplitArgs
-                          : const SplitArgs(),
                     ),
                   ),
                 ],

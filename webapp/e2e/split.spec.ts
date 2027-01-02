@@ -9,7 +9,8 @@ test('split a bill, get part of it back, then delete it', async ({ page }, info)
   const shot = (name: string) => (process.env.SPLIT_SHOTS
     ? page.screenshot({ path: `${process.env.SPLIT_SHOTS}/${info.project.name}-${name}.png`, fullPage: true }) : null);
   await createVaultWithSample(page);
-  await navigate(page, '/split/');
+  await navigate(page, '/transactions/');
+  await page.getByRole('link', { name: 'Split a bill' }).click();
   await page.getByLabel('Total you paid').fill('3000');
   await page.getByLabel('What for').fill('Dinner');
   for (const name of ['Ravi', 'Priya']) {
@@ -22,8 +23,11 @@ test('split a bill, get part of it back, then delete it', async ({ page }, info)
   await shot('form');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
+  await expect(page).toHaveURL(/transactions/);
+  await navigate(page, '/accounts/');
   const owed = page.locator('section', { hasText: 'People who owe you' }).last();
   await expect(owed).toContainText('₹2,000');
+  await expect(page.getByRole('link', { name: 'Split a bill' })).toHaveCount(0);
   await shot('accounts');
 
   await owed.getByRole('listitem').filter({ hasText: 'Ravi' }).getByRole('link', { name: 'Got back' }).click();

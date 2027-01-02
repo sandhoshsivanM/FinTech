@@ -14,7 +14,7 @@ class _Action {
 }
 
 /// The round shortcut buttons under the balance. Lend opens the people who owe
-/// you, where a bill can be split too.
+/// you.
 const _actions = [
   _Action(
     'Expense',

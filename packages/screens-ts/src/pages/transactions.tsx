@@ -2,7 +2,7 @@
 import { useState, useMemo, useDeferredValue } from 'react';
 import Link from 'next/link';
 import {
-  Shapes, Trash2, Plus, Pencil, Download, ArrowRightLeft, Inbox, Wand2,
+  Shapes, Trash2, Plus, Pencil, Download, ArrowRightLeft, Inbox, Split, Wand2,
 } from 'lucide-react';
 import { isPendingCapture } from '@khazana/screens/lib/capture';
 import { CategoryIcon } from '@khazana/ui/CategoryIcon';
@@ -265,11 +265,17 @@ export default function TransactionsPage() {
             <Button variant="soft" onClick={exportCsv} disabled={filtered.length === 0}>
               <Download size={15} /> Export CSV
             </Button>
-            <Link href="/add">
-              <Button variant="primary">
-                <Plus size={16} /> Add
-              </Button>
-            </Link>
+            {/* Kept together, so a phone wraps two and two. */}
+            <span className="flex items-center gap-2">
+              <Link href="/split" className={buttonClass('secondary')}>
+                <Split size={15} /> Split a bill
+              </Link>
+              <Link href="/add">
+                <Button variant="primary">
+                  <Plus size={16} /> Add
+                </Button>
+              </Link>
+            </span>
           </div>
         }
       />

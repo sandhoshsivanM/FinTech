@@ -11,13 +11,16 @@ import 'package:khazana/data/database/app_database.dart';
 import 'package:khazana/features/accounts/providers/account_providers.dart';
 import 'package:khazana/features/accounts/providers/transfer_providers.dart';
 import 'package:khazana/features/budget/providers/budget_providers.dart';
+import 'package:khazana/features/capture/providers/capture_providers.dart';
 import 'package:khazana/features/lending/screens/loan_screen.dart';
 import 'package:khazana/features/lending/screens/people_screen.dart';
 import 'package:khazana/features/lending/screens/split_screen.dart';
 import 'package:khazana/features/lending/split_providers.dart';
 import 'package:khazana/features/lending/widgets/people_cards.dart';
 import 'package:khazana/features/transactions/providers/category_providers.dart';
+import 'package:khazana/features/transactions/providers/transaction_providers.dart';
 import 'package:khazana/features/transactions/screens/add_transaction_screen.dart';
+import 'package:khazana/features/transactions/screens/transactions_screen.dart';
 import 'package:khazana_domain/entities/account.dart';
 import 'package:khazana_domain/entities/category.dart';
 import 'package:khazana_domain/entities/posting.dart';
@@ -90,6 +93,13 @@ class _FakeTransfers extends TransferActions {
   }
 }
 
+class _NoTxns extends StateNotifier<TransactionState>
+    implements TransactionNotifier {
+  _NoTxns() : super(const TransactionData([]));
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 class _NoBudget implements BudgetActions {
   @override
   Future<void> checkAndNotify() async {}
@@ -149,6 +159,11 @@ void main() {
           postingListProvider.overrideWith((ref) => Stream.value(postings)),
           transferListProvider.overrideWith((ref) => Stream.value(entries)),
           splitBillListProvider.overrideWith((ref) => Stream.value(const [])),
+          transactionListProvider.overrideWith((ref) => _NoTxns()),
+          budgetListProvider.overrideWith((ref) => Stream.value(const [])),
+          pendingCaptureListProvider.overrideWith(
+            (ref) => Stream.value(const []),
+          ),
           categoryListProvider.overrideWith(
             (ref) => Stream.value(const [
               Category(id: 'food', vaultId: vault, name: 'Food'),
@@ -178,8 +193,12 @@ void main() {
               for (final r in [Routes.splitBill, Routes.loan])
                 GoRoute(
                   path: r,
-                  builder: (_, s) => s.extra is SplitArgs
-                      ? SplitScreen(args: s.extra! as SplitArgs)
+                  builder: (_, s) => r == Routes.splitBill
+                      ? SplitScreen(
+                          args: s.extra is SplitArgs
+                              ? s.extra! as SplitArgs
+                              : const SplitArgs(),
+                        )
                       : LoanScreen(
                           args: s.extra is LoanArgs
                               ? s.extra! as LoanArgs
@@ -332,14 +351,26 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
   });
 
-  testWidgets('with nobody yet, both ways in are still offered', (
+  testWidgets('with nobody yet, lending is offered and splitting is not', (
     tester,
   ) async {
     await open(tester, const PeopleScreen(), accounts: [all.first]);
     expect(find.text('Nobody owes you anything'), findsOneWidget);
-    expect(find.byKey(const ValueKey('split-a-bill')), findsOneWidget);
+    expect(find.byKey(const ValueKey('split-a-bill')), findsNothing);
     expect(find.byKey(const ValueKey('lend')), findsOneWidget);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('Activity opens the split form, at text size $scale', (
+      tester,
+    ) async {
+      await open(tester, const TransactionsScreen(), scale: scale);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('split-a-bill')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SplitScreen), findsOneWidget);
+    });
+  }
 
   testWidgets('someone who still owes money cannot be removed', (tester) async {
     await open(

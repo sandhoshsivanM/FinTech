@@ -115,12 +115,17 @@ void main() {
         Routes.people,
         Routes.person,
         Routes.loan,
-        Routes.splitBill,
       ]) {
         expect(r, startsWith('${Routes.accounts}/'));
         expect(Routes.ownerTab(r), Routes.transactions);
         expect(routesWithOwnPrimaryAction, contains(r));
       }
+    });
+
+    test('splitting a bill lives under Activity, not Accounts', () {
+      expect(Routes.splitBill, startsWith('${Routes.transactions}/'));
+      expect(Routes.ownerTab(Routes.splitBill), Routes.transactions);
+      expect(routesWithOwnPrimaryAction, contains(Routes.splitBill));
     });
 
     test('balance-sheet screens live under Investments', () {

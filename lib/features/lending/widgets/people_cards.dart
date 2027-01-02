@@ -195,8 +195,8 @@ class PeopleCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             owing.isEmpty
-                ? 'Lent someone money, or paid a bill for friends? Record it '
-                      'here so it is not counted as your spending.'
+                ? 'Lent someone money? Record it here so it is not counted as '
+                      'your spending.'
                 : namesLine(owing),
             style: text.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -207,7 +207,7 @@ class PeopleCard extends ConsumerWidget {
             key: const ValueKey('open-people'),
             onPressed: () => context.push(Routes.people),
             child: Text(
-              people.isEmpty ? 'Lend or split a bill' : 'See everyone',
+              people.isEmpty ? 'Lend money' : 'See everyone',
             ),
           ),
         ],

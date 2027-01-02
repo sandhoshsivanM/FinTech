@@ -52,6 +52,12 @@ describe('Accounts — people who owe you', () => {
     expect(box.getByRole('link', { name: 'Got back' })).toHaveAttribute('href', '/add?mode=transfer&from=sar');
   });
 
+  test('splitting a bill is not offered here; it lives on Cash Flow', () => {
+    seed([acct('bank', 'HDFC')]);
+    renderPage();
+    expect(screen.queryByRole('link', { name: /split a bill/i })).toBeNull();
+  });
+
   test('a person is not listed among bank and cash accounts', () => {
     seed([acct('bank', 'HDFC'), acct('sar', 'Saravana', 'receivable')]);
     renderPage();
