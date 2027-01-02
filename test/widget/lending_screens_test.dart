@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:khazana/core/di/data_providers.dart';
 import 'package:khazana/core/router/app_router.dart';
+import 'package:khazana/core/theme/app_tokens.dart';
 import 'package:khazana/data/database/app_database.dart';
 import 'package:khazana/features/accounts/providers/account_providers.dart';
 import 'package:khazana/features/accounts/providers/transfer_providers.dart';
@@ -257,10 +258,7 @@ void main() {
     await type(tester, 'split-amount', '300');
     await type(tester, 'split-title', 'Tea');
     await tapKey(tester, 'split-save');
-    expect(
-      find.text('Add at least one friend to split with.'),
-      findsOneWidget,
-    );
+    expect(find.text('Add at least one friend to split with.'), findsOneWidget);
   });
 
   testWidgets('leaving yourself off makes the whole bill theirs', (
@@ -292,6 +290,48 @@ void main() {
     );
   });
 
+  testWidgets('the card\'s total sits at the right edge', (tester) async {
+    await open(
+      tester,
+      Scaffold(body: ListView(children: const [PeopleCard()])),
+      postings: [owes('ravi', '400')],
+    );
+    // 360 wide, less the card's own padding.
+    expect(
+      tester.getTopRight(find.text('₹400.00')).dx,
+      moreOrLessEquals(360 - AppSpacing.lg, epsilon: 1),
+    );
+  });
+
+  testWidgets('amounts line up with each other', (tester) async {
+    await open(
+      tester,
+      const PeopleScreen(),
+      postings: [owes('ravi', '400'), owes('priya', '100000')],
+    );
+    expect(
+      tester.getTopRight(find.text('₹400.00')).dx,
+      moreOrLessEquals(
+        tester.getTopRight(find.text('₹1,00,000.00')).dx,
+        epsilon: 1,
+      ),
+    );
+  });
+
+  testWidgets('adding a person does not bring the keyboard back', (
+    tester,
+  ) async {
+    await open(tester, const SplitScreen());
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.byKey(const ValueKey('split-add-person')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
   testWidgets('with nobody yet, both ways in are still offered', (
     tester,
   ) async {
@@ -301,9 +341,7 @@ void main() {
     expect(find.byKey(const ValueKey('lend')), findsOneWidget);
   });
 
-  testWidgets('someone who still owes money cannot be removed', (
-    tester,
-  ) async {
+  testWidgets('someone who still owes money cannot be removed', (tester) async {
     await open(
       tester,
       const PersonScreen(personId: 'ravi'),
@@ -378,14 +416,27 @@ void main() {
     });
 
     testWidgets('income can be money got back', (tester) async {
-      await open(tester, AddTransactionScreen(editing: txn(TxnType.income)));
+      await open(
+        tester,
+        AddTransactionScreen(editing: txn(TxnType.income)),
+        postings: [owes('ravi', '2700')],
+      );
       expect(find.byKey(const ValueKey('txn-split')), findsNothing);
       await tapKey(tester, 'txn-loan');
+      // Somebody new has nothing to pay back.
+      expect(find.byKey(const ValueKey('loan-add-person')), findsNothing);
       await tapKey(tester, 'loan-person-null-2');
       await tester.tap(find.text('Ravi').last);
       await tester.pumpAndSettle();
       await tapKey(tester, 'loan-save');
       expect(transfers.saved, [(d('2700'), 'ravi', 'bank', 'cap')]);
+    });
+
+    testWidgets('income stays income when nobody owes anything', (
+      tester,
+    ) async {
+      await open(tester, AddTransactionScreen(editing: txn(TxnType.income)));
+      expect(find.byKey(const ValueKey('txn-loan')), findsNothing);
     });
   });
 
@@ -395,10 +446,7 @@ void main() {
       ('person', const PersonScreen(personId: 'ravi')),
       ('split', const SplitScreen()),
       ('loan', const LoanScreen(personId: 'ravi')),
-      (
-        'cards',
-        ListView(children: const [ToGetBackCard(), PeopleCard()]),
-      ),
+      ('cards', ListView(children: const [ToGetBackCard(), PeopleCard()])),
     ]) {
       testWidgets('$name does not overflow', (tester) async {
         await open(

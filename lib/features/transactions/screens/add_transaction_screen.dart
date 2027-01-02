@@ -20,6 +20,7 @@ import '../../../presentation/glass_card.dart';
 import '../../attachments/providers/attachment_providers.dart';
 import '../../../core/router/app_router.dart';
 import '../../budget/providers/budget_providers.dart';
+import '../../lending/split_providers.dart';
 import '../../lending/screens/loan_screen.dart' show LoanArgs;
 import '../../lending/screens/split_screen.dart' show SplitArgs;
 import '../providers/category_providers.dart';
@@ -533,19 +534,22 @@ class _FormState extends ConsumerState<_AddTransactionForm> {
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
-            OutlinedButton.icon(
-              key: const ValueKey('txn-loan'),
-              onPressed: () => context.pushReplacement(
-                Routes.loan,
-                extra: LoanArgs(from: t),
+            // With nobody owing anything, there is nothing to have got back.
+            if (t.type == TxnType.expense ||
+                ref.watch(toGetBackProvider) > Decimal.zero)
+              OutlinedButton.icon(
+                key: const ValueKey('txn-loan'),
+                onPressed: () => context.pushReplacement(
+                  Routes.loan,
+                  extra: LoanArgs(from: t),
+                ),
+                icon: const Icon(Icons.handshake_outlined),
+                label: Text(
+                  t.type == TxnType.expense
+                      ? 'I lent this money'
+                      : 'This is money I got back',
+                ),
               ),
-              icon: const Icon(Icons.handshake_outlined),
-              label: Text(
-                t.type == TxnType.expense
-                    ? 'I lent this money'
-                    : 'This is money I got back',
-              ),
-            ),
           ],
           const SizedBox(height: AppSpacing.lg),
         ],

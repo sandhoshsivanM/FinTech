@@ -20,11 +20,15 @@ Future<String?> showPersonName(
   required String title,
   required String action,
   String initial = '',
-}) => showDialog<String>(
-  context: context,
-  builder: (_) =>
-      _NameDialog(title: title, action: action, initial: initial),
-);
+}) {
+  // Otherwise closing the dialog hands focus back to the form's last field, and
+  // the keyboard reopens over the people just added.
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _NameDialog(title: title, action: action, initial: initial),
+  );
+}
 
 class _NameDialog extends StatefulWidget {
   const _NameDialog({

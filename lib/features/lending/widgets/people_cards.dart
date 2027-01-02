@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/help/info_hint.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/semantic_colors.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../presentation/glass_card.dart';
 import '../../home/home_palette.dart';
@@ -109,7 +110,7 @@ class LedgerLine extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            Flexible(
+            Expanded(
               flex: 2,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -150,7 +151,22 @@ class PeopleCard extends ConsumerWidget {
         children: [
           Row(
             children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.colors.info.withValues(alpha: 0.14),
+                ),
+                child: Icon(
+                  Icons.handshake_outlined,
+                  size: 16,
+                  color: context.colors.info,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
+                flex: 3,
                 child: InfoHint.titled(
                   Text(
                     'People who owe you',
@@ -161,9 +177,11 @@ class PeopleCard extends ConsumerWidget {
                   'accounts.receivable',
                 ),
               ),
-              Flexible(
+              Expanded(
+                flex: 2,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
                   child: Text(
                     ghost ? '••••' : Money.format(ref.watch(toGetBackProvider)),
                     style: text.titleSmall?.copyWith(
@@ -188,7 +206,9 @@ class PeopleCard extends ConsumerWidget {
           OutlinedButton(
             key: const ValueKey('open-people'),
             onPressed: () => context.push(Routes.people),
-            child: Text(people.isEmpty ? 'Lend or split a bill' : 'See everyone'),
+            child: Text(
+              people.isEmpty ? 'Lend or split a bill' : 'See everyone',
+            ),
           ),
         ],
       ),
@@ -244,9 +264,10 @@ class ToGetBackCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Flexible(
+                Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
                     child: Text(
                       ghost ? '••••' : Money.format(total),
                       style: text.titleLarge,

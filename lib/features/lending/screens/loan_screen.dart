@@ -250,15 +250,17 @@ class _LoanScreenState extends ConsumerState<LoanScreen> {
             ],
             onChanged: (v) => setState(() => _person = v),
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const ValueKey('loan-add-person'),
-            onPressed: _addPerson,
-            icon: const Icon(Icons.person_add_alt_outlined),
-            label: const Text('Add person'),
+        // Somebody new has nothing to pay back.
+        if (!_back)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('loan-add-person'),
+              onPressed: _addPerson,
+              icon: const Icon(Icons.person_add_alt_outlined),
+              label: const Text('Add person'),
+            ),
           ),
-        ),
         const SizedBox(height: AppSpacing.sm),
         AccountPicker(
           key: const ValueKey('loan-account'),
