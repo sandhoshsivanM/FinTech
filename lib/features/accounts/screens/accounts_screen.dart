@@ -20,6 +20,7 @@ import '../../liabilities/providers/liability_providers.dart';
 import '../providers/account_providers.dart';
 import '../../home/home_providers.dart' show WalletKind;
 import '../../home/widgets/card_look_sheet.dart';
+import '../../lending/widgets/people_cards.dart';
 import '../services/ledger_writer.dart';
 
 /// Where the money actually sits: bank accounts, cash and card/loan balances.
@@ -229,7 +230,9 @@ class _Body extends ConsumerWidget {
       if (inGroup.isNotEmpty) grouped[g] = inGroup;
     }
 
-    if (grouped.isEmpty && liabilities.isEmpty) {
+    if (grouped.isEmpty &&
+        liabilities.isEmpty &&
+        !live.any((a) => a.isPerson)) {
       return EmptyState(
         icon: Icons.account_balance_outlined,
         title: 'No accounts yet',
@@ -300,6 +303,8 @@ class _Body extends ConsumerWidget {
           _LiabilityCard(liabilities: liabilities),
           const SizedBox(height: AppSpacing.sm),
         ],
+        const PeopleCard(),
+        const SizedBox(height: AppSpacing.sm),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Balances are derived from the postings behind every transaction, so '

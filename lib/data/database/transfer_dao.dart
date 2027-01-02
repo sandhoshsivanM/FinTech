@@ -27,6 +27,10 @@ class TransferDao extends DatabaseAccessor<AppDatabase>
   Future<List<TransferRow>> allForVault(String vaultId) =>
       _forVault(vaultId).get();
 
+  Future<List<TransferRow>> between(String vaultId, int from, int to) =>
+      (_forVault(vaultId)..where((t) => t.date.isBetweenValues(from, to)))
+          .get();
+
   Future<TransferRow?> byId(String id) =>
       (select(transfers)..where((t) => t.id.equals(id))).getSingleOrNull();
 

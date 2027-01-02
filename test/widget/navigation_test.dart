@@ -110,6 +110,19 @@ void main() {
       expect(Routes.ownerTab(Routes.addTransaction), Routes.transactions);
     });
 
+    test('lending lives under Accounts, and its forms hide the shell +', () {
+      for (final r in [
+        Routes.people,
+        Routes.person,
+        Routes.loan,
+        Routes.splitBill,
+      ]) {
+        expect(r, startsWith('${Routes.accounts}/'));
+        expect(Routes.ownerTab(r), Routes.transactions);
+        expect(routesWithOwnPrimaryAction, contains(r));
+      }
+    });
+
     test('balance-sheet screens live under Investments', () {
       expect(Routes.ownerTab(Routes.liabilities), Routes.investments);
       expect(Routes.ownerTab(Routes.insurance), Routes.investments);

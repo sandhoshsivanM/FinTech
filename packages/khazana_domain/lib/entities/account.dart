@@ -50,9 +50,13 @@ class Account {
   final AccountType type;
 
   /// Finer classification: cash | bank | credit_card | loan | investment |
-  /// manual_asset | income | expense | equity. Free-form to stay forward
-  /// compatible; the [type] enum drives all ledger math.
+  /// manual_asset | receivable | income | expense | equity. Free-form to stay
+  /// forward compatible; the [type] enum drives all ledger math.
   final String subtype;
+
+  /// A person who owes you money (`AccountLedger.receivables`).
+  bool get isPerson => type == AccountType.asset && subtype == 'receivable';
+
   final String currency;
   final Decimal openingBalance; // natural magnitude, ≥ 0
   final bool archived;

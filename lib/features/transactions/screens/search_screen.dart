@@ -1,6 +1,4 @@
-import 'package:go_router/go_router.dart';
 
-import '../../../core/router/app_router.dart';
 import '../../../core/help/info_hint.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +8,9 @@ import '../../../presentation/data_gate.dart';
 import '../providers/category_providers.dart';
 import '../providers/recurring_income_providers.dart';
 import '../providers/search_providers.dart';
+import '../../lending/split_providers.dart';
 import '../widgets/transaction_tile.dart';
+import 'transactions_screen.dart' show openTransaction;
 
 class SearchScreen extends StatelessWidget {
   const SearchScreen({super.key});
@@ -33,6 +33,7 @@ class _SearchBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final results = ref.watch(searchResultsProvider);
     final recurring = ref.watch(recurringIncomeByIdProvider);
+    final bills = ref.watch(splitBillListProvider).valueOrNull ?? const [];
     final categories = ref.watch(categoryListProvider).valueOrNull ?? const [];
     final byId = {for (final c in categories) c.id: c};
 
@@ -61,7 +62,7 @@ class _SearchBody extends ConsumerWidget {
                     itemBuilder: (context, i) => TransactionTile(
                       txn: txns[i],
                       category: byId[txns[i].categoryId],
-                      onTap: () => context.push(Routes.editTransaction, extra: txns[i]),
+                      onTap: () => openTransaction(context, txns[i], bills),
                       recurring: recurring[txns[i].id],
                     ),
                   ),

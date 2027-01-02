@@ -21,6 +21,7 @@ class RoutingFacts {
     this.previousBalance,
     this.recentAmounts = const [],
     this.nearbyTransactions = const [],
+    this.nearbyMovements = const [],
     this.oppositeLegExists = false,
     this.alwaysReview = false,
   });
@@ -51,11 +52,24 @@ class RoutingFacts {
   /// Ledger entries within ±2 days, for spotting one the user typed by hand.
   final List<Txn> nearbyTransactions;
 
+  /// Money the user recorded by hand that is not a transaction of this amount:
+  /// split bills (the whole bill), loans, repayments and other transfers.
+  final List<LedgerMovement> nearbyMovements;
+
   /// Another capture carries this reference in the opposite direction — the
   /// other leg of a transfer between the user's own accounts.
   final bool oppositeLegExists;
 
   final bool alwaysReview;
+}
+
+/// One side of a hand-recorded transfer or split bill, as the bank alert for
+/// it would read: money out is an expense, money in is income.
+class LedgerMovement {
+  const LedgerMovement(this.amount, this.type, this.date);
+  final Decimal amount;
+  final TxnType type;
+  final DateTime date;
 }
 
 class RouteDecision {
@@ -179,6 +193,12 @@ class CaptureRouter {
       if (t.isAutoCaptured) continue;
       if (t.type != f.type || t.amount != f.amount) continue;
       if (t.date.difference(f.occurredAt).abs() <= window) return true;
+    }
+    // A bank alert says ₹3,000 left the account; the ledger may hold that as a
+    // ₹1,000 share plus two friends' shares, or as a loan.
+    for (final m in f.nearbyMovements) {
+      if (m.type != f.type || m.amount != f.amount) continue;
+      if (m.date.difference(f.occurredAt).abs() <= window) return true;
     }
     return false;
   }

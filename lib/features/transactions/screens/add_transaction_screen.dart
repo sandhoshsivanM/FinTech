@@ -18,7 +18,10 @@ import '../../accounts/services/ledger_writer.dart';
 import '../../../presentation/data_gate.dart';
 import '../../../presentation/glass_card.dart';
 import '../../attachments/providers/attachment_providers.dart';
+import '../../../core/router/app_router.dart';
 import '../../budget/providers/budget_providers.dart';
+import '../../lending/screens/loan_screen.dart' show LoanArgs;
+import '../../lending/screens/split_screen.dart' show SplitArgs;
 import '../providers/category_providers.dart';
 import '../providers/quick_entry_providers.dart';
 import '../providers/transaction_providers.dart';
@@ -511,6 +514,39 @@ class _FormState extends ConsumerState<_AddTransactionForm> {
               label: Text(widget.editing == null ? 'Save Transaction' : 'Save changes'),
             ),
           ),
+
+          // ── It was not (all) mine ─────────────────────────────────
+          // A bank alert records a shared dinner or a loan as plain spending,
+          // and a friend paying back as income. These turn the saved entry
+          // into what it really was.
+          if (widget.editing case final t?) ...[
+            const SizedBox(height: AppSpacing.md),
+            if (t.type == TxnType.expense) ...[
+              OutlinedButton.icon(
+                key: const ValueKey('txn-split'),
+                onPressed: () => context.pushReplacement(
+                  Routes.splitBill,
+                  extra: SplitArgs(from: t),
+                ),
+                icon: const Icon(Icons.call_split_rounded),
+                label: const Text('Split with friends'),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            OutlinedButton.icon(
+              key: const ValueKey('txn-loan'),
+              onPressed: () => context.pushReplacement(
+                Routes.loan,
+                extra: LoanArgs(from: t),
+              ),
+              icon: const Icon(Icons.handshake_outlined),
+              label: Text(
+                t.type == TxnType.expense
+                    ? 'I lent this money'
+                    : 'This is money I got back',
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
         ],
       ),

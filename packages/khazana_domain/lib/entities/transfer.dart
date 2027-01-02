@@ -20,6 +20,7 @@ class Transfer {
     this.note,
     this.updatedAt,
     this.cleared = false,
+    this.splitBillId,
   });
 
   final String id;
@@ -38,4 +39,7 @@ class Transfer {
 
   /// Ticked off against a bank statement.
   final bool cleared;
+
+  /// The split bill this is one person's share of; null otherwise.
+  final String? splitBillId;
 }

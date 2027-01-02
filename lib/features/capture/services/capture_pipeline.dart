@@ -54,12 +54,15 @@ class CapturePipeline {
     required String vaultId,
     bool Function()? alwaysReview,
     Future<String?> Function(String merchant, TxnType type)? ruleFor,
+    Future<List<LedgerMovement>> Function(DateTime from, DateTime to)?
+        movements,
     this.parser = const NotificationParser(),
     this.router = const CaptureRouter(),
     Uuid uuid = const Uuid(),
     DateTime Function()? clock,
   })  : _repo = repo,
         _ruleFor = ruleFor,
+        _movements = movements,
         _links = links,
         _aliases = aliases,
         _transactions = transactions,
@@ -75,6 +78,11 @@ class CapturePipeline {
 
   /// The user's category rules, consulted before the learned merchant.
   final Future<String?> Function(String merchant, TxnType type)? _ruleFor;
+
+  /// Hand-recorded splits, loans and transfers in a date range, so an alert
+  /// for one of them is reviewed instead of posted a second time.
+  final Future<List<LedgerMovement>> Function(DateTime from, DateTime to)?
+  _movements;
   final ITransactionRepository _transactions;
   final CapturePoster _poster;
   final String _vaultId;
@@ -110,12 +118,15 @@ class CapturePipeline {
     dates.sort();
     final ledger = await _transactions.getInRange(
         _vaultId, dates.first.subtract(_history), dates.last.add(_nearby));
+    final moved = await _movements?.call(
+            dates.first.subtract(_nearby), dates.last.add(_nearby)) ??
+        const <LedgerMovement>[];
 
     final outcomes = <IngestOutcome>[];
     for (final (m, p) in parsed) {
       outcomes.add(p == null
           ? const IngestOutcome(IngestResult.ignored)
-          : await _process(m, p, matcher, ledger));
+          : await _process(m, p, matcher, ledger, moved));
     }
     return outcomes;
   }
@@ -128,6 +139,7 @@ class CapturePipeline {
     ParsedNotification p,
     CaptureAccountMatcher matcher,
     List<Txn> ledger,
+    List<LedgerMovement> moved,
   ) async {
     final fingerprint = p.fingerprintInput;
     if (await _repo.exists(_vaultId, fingerprint)) {
@@ -172,6 +184,7 @@ class CapturePipeline {
         for (final t in ledger)
           if (t.date.difference(occurredAt).abs() <= _nearby) t,
       ],
+      nearbyMovements: moved,
       oppositeLegExists: oppositeLeg,
       alwaysReview: _alwaysReview(),
     ));

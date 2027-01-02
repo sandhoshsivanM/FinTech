@@ -128,6 +128,22 @@ void main() {
         toAccountId: 'acct-cash-$vault',
         date: now,
         createdAt: now));
+    await db.into(db.accounts).insert(AccountsCompanion.insert(
+        id: 'ravi',
+        vaultId: vault,
+        name: 'Ravi',
+        type: 'asset',
+        subtype: const Value('receivable'),
+        createdAt: now));
+    await db.into(db.splitBills).insert(SplitBillsCompanion.insert(
+        id: 'sb1',
+        vaultId: vault,
+        title: 'Dinner',
+        amount: d('3000'),
+        accountId: 'a1',
+        txnId: 't1',
+        date: now,
+        createdAt: now));
 
     // The v4 lot-level portfolio — the five tables that used to survive.
     await db.into(db.instruments).insert(InstrumentsCompanion.insert(
@@ -201,6 +217,7 @@ void main() {
     expect(await count(db.postings), 0);
     expect(await count(db.pendingCaptures), 0);
     expect(await count(db.transfers), 0, reason: 'transfers survived erase');
+    expect(await count(db.splitBills), 0, reason: 'bills survived erase');
 
     final fts = await db
         .customSelect('SELECT count(*) AS n FROM transactions_fts')
@@ -215,7 +232,8 @@ void main() {
     // Categories and the chart of accounts are scaffolding, not financial
     // history — wiping them would leave an app that cannot record anything.
     expect(await count(db.categories), 1);
-    expect(await count(db.accounts), 1);
+    // ...but not the friend's name on the account of someone who owes you.
+    expect((await db.select(db.accounts).get()).map((a) => a.id), ['a1']);
   });
 
   test('is idempotent', () async {

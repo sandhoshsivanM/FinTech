@@ -13798,6 +13798,12 @@ class $TransfersTable extends Transfers
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("cleared" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _splitBillIdMeta =
+      const VerificationMeta('splitBillId');
+  @override
+  late final GeneratedColumn<String> splitBillId = GeneratedColumn<String>(
+      'split_bill_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -13809,7 +13815,8 @@ class $TransfersTable extends Transfers
         note,
         createdAt,
         updatedAt,
-        cleared
+        cleared,
+        splitBillId
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13873,6 +13880,12 @@ class $TransfersTable extends Transfers
       context.handle(_clearedMeta,
           cleared.isAcceptableOrUnknown(data['cleared']!, _clearedMeta));
     }
+    if (data.containsKey('split_bill_id')) {
+      context.handle(
+          _splitBillIdMeta,
+          splitBillId.isAcceptableOrUnknown(
+              data['split_bill_id']!, _splitBillIdMeta));
+    }
     return context;
   }
 
@@ -13903,6 +13916,8 @@ class $TransfersTable extends Transfers
           .read(DriftSqlType.int, data['${effectivePrefix}updated_at']),
       cleared: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}cleared'])!,
+      splitBillId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}split_bill_id']),
     );
   }
 
@@ -13926,6 +13941,10 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
   final int createdAt;
   final int? updatedAt;
   final bool cleared;
+
+  /// The split bill this is one person's share of (schema v15); null for an
+  /// ordinary transfer.
+  final String? splitBillId;
   const TransferRow(
       {required this.id,
       required this.vaultId,
@@ -13936,7 +13955,8 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
       this.note,
       required this.createdAt,
       this.updatedAt,
-      required this.cleared});
+      required this.cleared,
+      this.splitBillId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -13957,6 +13977,9 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
       map['updated_at'] = Variable<int>(updatedAt);
     }
     map['cleared'] = Variable<bool>(cleared);
+    if (!nullToAbsent || splitBillId != null) {
+      map['split_bill_id'] = Variable<String>(splitBillId);
+    }
     return map;
   }
 
@@ -13974,6 +13997,9 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
           ? const Value.absent()
           : Value(updatedAt),
       cleared: Value(cleared),
+      splitBillId: splitBillId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(splitBillId),
     );
   }
 
@@ -13991,6 +14017,7 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
       cleared: serializer.fromJson<bool>(json['cleared']),
+      splitBillId: serializer.fromJson<String?>(json['splitBillId']),
     );
   }
   @override
@@ -14007,6 +14034,7 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int?>(updatedAt),
       'cleared': serializer.toJson<bool>(cleared),
+      'splitBillId': serializer.toJson<String?>(splitBillId),
     };
   }
 
@@ -14020,7 +14048,8 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
           Value<String?> note = const Value.absent(),
           int? createdAt,
           Value<int?> updatedAt = const Value.absent(),
-          bool? cleared}) =>
+          bool? cleared,
+          Value<String?> splitBillId = const Value.absent()}) =>
       TransferRow(
         id: id ?? this.id,
         vaultId: vaultId ?? this.vaultId,
@@ -14032,6 +14061,7 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
         cleared: cleared ?? this.cleared,
+        splitBillId: splitBillId.present ? splitBillId.value : this.splitBillId,
       );
   TransferRow copyWithCompanion(TransfersCompanion data) {
     return TransferRow(
@@ -14048,6 +14078,8 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       cleared: data.cleared.present ? data.cleared.value : this.cleared,
+      splitBillId:
+          data.splitBillId.present ? data.splitBillId.value : this.splitBillId,
     );
   }
 
@@ -14063,14 +14095,15 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
           ..write('note: $note, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('cleared: $cleared')
+          ..write('cleared: $cleared, ')
+          ..write('splitBillId: $splitBillId')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, vaultId, amount, fromAccountId,
-      toAccountId, date, note, createdAt, updatedAt, cleared);
+      toAccountId, date, note, createdAt, updatedAt, cleared, splitBillId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -14084,7 +14117,8 @@ class TransferRow extends DataClass implements Insertable<TransferRow> {
           other.note == this.note &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.cleared == this.cleared);
+          other.cleared == this.cleared &&
+          other.splitBillId == this.splitBillId);
 }
 
 class TransfersCompanion extends UpdateCompanion<TransferRow> {
@@ -14098,6 +14132,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
   final Value<int> createdAt;
   final Value<int?> updatedAt;
   final Value<bool> cleared;
+  final Value<String?> splitBillId;
   final Value<int> rowid;
   const TransfersCompanion({
     this.id = const Value.absent(),
@@ -14110,6 +14145,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.cleared = const Value.absent(),
+    this.splitBillId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransfersCompanion.insert({
@@ -14123,6 +14159,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
     required int createdAt,
     this.updatedAt = const Value.absent(),
     this.cleared = const Value.absent(),
+    this.splitBillId = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         vaultId = Value(vaultId),
@@ -14142,6 +14179,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<bool>? cleared,
+    Expression<String>? splitBillId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -14155,6 +14193,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (cleared != null) 'cleared': cleared,
+      if (splitBillId != null) 'split_bill_id': splitBillId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -14170,6 +14209,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
       Value<int>? createdAt,
       Value<int?>? updatedAt,
       Value<bool>? cleared,
+      Value<String?>? splitBillId,
       Value<int>? rowid}) {
     return TransfersCompanion(
       id: id ?? this.id,
@@ -14182,6 +14222,7 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       cleared: cleared ?? this.cleared,
+      splitBillId: splitBillId ?? this.splitBillId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -14220,6 +14261,9 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
     if (cleared.present) {
       map['cleared'] = Variable<bool>(cleared.value);
     }
+    if (splitBillId.present) {
+      map['split_bill_id'] = Variable<String>(splitBillId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14239,6 +14283,480 @@ class TransfersCompanion extends UpdateCompanion<TransferRow> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('cleared: $cleared, ')
+          ..write('splitBillId: $splitBillId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SplitBillsTable extends SplitBills
+    with TableInfo<$SplitBillsTable, SplitBillRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SplitBillsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _vaultIdMeta =
+      const VerificationMeta('vaultId');
+  @override
+  late final GeneratedColumn<String> vaultId = GeneratedColumn<String>(
+      'vault_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumnWithTypeConverter<Decimal, String> amount =
+      GeneratedColumn<String>('amount', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Decimal>($SplitBillsTable.$converteramount);
+  static const VerificationMeta _accountIdMeta =
+      const VerificationMeta('accountId');
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+      'account_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _txnIdMeta = const VerificationMeta('txnId');
+  @override
+  late final GeneratedColumn<String> txnId = GeneratedColumn<String>(
+      'txn_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<int> date = GeneratedColumn<int>(
+      'date', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+      'updated_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        vaultId,
+        title,
+        amount,
+        accountId,
+        txnId,
+        date,
+        createdAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'split_bills';
+  @override
+  VerificationContext validateIntegrity(Insertable<SplitBillRow> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('vault_id')) {
+      context.handle(_vaultIdMeta,
+          vaultId.isAcceptableOrUnknown(data['vault_id']!, _vaultIdMeta));
+    } else if (isInserting) {
+      context.missing(_vaultIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    context.handle(_amountMeta, const VerificationResult.success());
+    if (data.containsKey('account_id')) {
+      context.handle(_accountIdMeta,
+          accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta));
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('txn_id')) {
+      context.handle(
+          _txnIdMeta, txnId.isAcceptableOrUnknown(data['txn_id']!, _txnIdMeta));
+    } else if (isInserting) {
+      context.missing(_txnIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+          _dateMeta, date.isAcceptableOrUnknown(data['date']!, _dateMeta));
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SplitBillRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SplitBillRow(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      vaultId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}vault_id'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      amount: $SplitBillsTable.$converteramount.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}amount'])!),
+      accountId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}account_id'])!,
+      txnId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}txn_id'])!,
+      date: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}date'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at']),
+    );
+  }
+
+  @override
+  $SplitBillsTable createAlias(String alias) {
+    return $SplitBillsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converteramount =
+      const DecimalConverter();
+}
+
+class SplitBillRow extends DataClass implements Insertable<SplitBillRow> {
+  final String id;
+  final String vaultId;
+  final String title;
+
+  /// The whole bill, which is what the bank alert shows.
+  final Decimal amount;
+  final String accountId;
+
+  /// The id of your own share. Kept even when you had no share (so no such
+  /// transaction exists), because a captured payment is undone by this id.
+  final String txnId;
+  final int date;
+  final int createdAt;
+  final int? updatedAt;
+  const SplitBillRow(
+      {required this.id,
+      required this.vaultId,
+      required this.title,
+      required this.amount,
+      required this.accountId,
+      required this.txnId,
+      required this.date,
+      required this.createdAt,
+      this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['vault_id'] = Variable<String>(vaultId);
+    map['title'] = Variable<String>(title);
+    {
+      map['amount'] =
+          Variable<String>($SplitBillsTable.$converteramount.toSql(amount));
+    }
+    map['account_id'] = Variable<String>(accountId);
+    map['txn_id'] = Variable<String>(txnId);
+    map['date'] = Variable<int>(date);
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    return map;
+  }
+
+  SplitBillsCompanion toCompanion(bool nullToAbsent) {
+    return SplitBillsCompanion(
+      id: Value(id),
+      vaultId: Value(vaultId),
+      title: Value(title),
+      amount: Value(amount),
+      accountId: Value(accountId),
+      txnId: Value(txnId),
+      date: Value(date),
+      createdAt: Value(createdAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+    );
+  }
+
+  factory SplitBillRow.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SplitBillRow(
+      id: serializer.fromJson<String>(json['id']),
+      vaultId: serializer.fromJson<String>(json['vaultId']),
+      title: serializer.fromJson<String>(json['title']),
+      amount: serializer.fromJson<Decimal>(json['amount']),
+      accountId: serializer.fromJson<String>(json['accountId']),
+      txnId: serializer.fromJson<String>(json['txnId']),
+      date: serializer.fromJson<int>(json['date']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'vaultId': serializer.toJson<String>(vaultId),
+      'title': serializer.toJson<String>(title),
+      'amount': serializer.toJson<Decimal>(amount),
+      'accountId': serializer.toJson<String>(accountId),
+      'txnId': serializer.toJson<String>(txnId),
+      'date': serializer.toJson<int>(date),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+    };
+  }
+
+  SplitBillRow copyWith(
+          {String? id,
+          String? vaultId,
+          String? title,
+          Decimal? amount,
+          String? accountId,
+          String? txnId,
+          int? date,
+          int? createdAt,
+          Value<int?> updatedAt = const Value.absent()}) =>
+      SplitBillRow(
+        id: id ?? this.id,
+        vaultId: vaultId ?? this.vaultId,
+        title: title ?? this.title,
+        amount: amount ?? this.amount,
+        accountId: accountId ?? this.accountId,
+        txnId: txnId ?? this.txnId,
+        date: date ?? this.date,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+      );
+  SplitBillRow copyWithCompanion(SplitBillsCompanion data) {
+    return SplitBillRow(
+      id: data.id.present ? data.id.value : this.id,
+      vaultId: data.vaultId.present ? data.vaultId.value : this.vaultId,
+      title: data.title.present ? data.title.value : this.title,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      txnId: data.txnId.present ? data.txnId.value : this.txnId,
+      date: data.date.present ? data.date.value : this.date,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SplitBillRow(')
+          ..write('id: $id, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('title: $title, ')
+          ..write('amount: $amount, ')
+          ..write('accountId: $accountId, ')
+          ..write('txnId: $txnId, ')
+          ..write('date: $date, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, vaultId, title, amount, accountId, txnId, date, createdAt, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SplitBillRow &&
+          other.id == this.id &&
+          other.vaultId == this.vaultId &&
+          other.title == this.title &&
+          other.amount == this.amount &&
+          other.accountId == this.accountId &&
+          other.txnId == this.txnId &&
+          other.date == this.date &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SplitBillsCompanion extends UpdateCompanion<SplitBillRow> {
+  final Value<String> id;
+  final Value<String> vaultId;
+  final Value<String> title;
+  final Value<Decimal> amount;
+  final Value<String> accountId;
+  final Value<String> txnId;
+  final Value<int> date;
+  final Value<int> createdAt;
+  final Value<int?> updatedAt;
+  final Value<int> rowid;
+  const SplitBillsCompanion({
+    this.id = const Value.absent(),
+    this.vaultId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.accountId = const Value.absent(),
+    this.txnId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SplitBillsCompanion.insert({
+    required String id,
+    required String vaultId,
+    required String title,
+    required Decimal amount,
+    required String accountId,
+    required String txnId,
+    required int date,
+    required int createdAt,
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        vaultId = Value(vaultId),
+        title = Value(title),
+        amount = Value(amount),
+        accountId = Value(accountId),
+        txnId = Value(txnId),
+        date = Value(date),
+        createdAt = Value(createdAt);
+  static Insertable<SplitBillRow> custom({
+    Expression<String>? id,
+    Expression<String>? vaultId,
+    Expression<String>? title,
+    Expression<String>? amount,
+    Expression<String>? accountId,
+    Expression<String>? txnId,
+    Expression<int>? date,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (vaultId != null) 'vault_id': vaultId,
+      if (title != null) 'title': title,
+      if (amount != null) 'amount': amount,
+      if (accountId != null) 'account_id': accountId,
+      if (txnId != null) 'txn_id': txnId,
+      if (date != null) 'date': date,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SplitBillsCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? vaultId,
+      Value<String>? title,
+      Value<Decimal>? amount,
+      Value<String>? accountId,
+      Value<String>? txnId,
+      Value<int>? date,
+      Value<int>? createdAt,
+      Value<int?>? updatedAt,
+      Value<int>? rowid}) {
+    return SplitBillsCompanion(
+      id: id ?? this.id,
+      vaultId: vaultId ?? this.vaultId,
+      title: title ?? this.title,
+      amount: amount ?? this.amount,
+      accountId: accountId ?? this.accountId,
+      txnId: txnId ?? this.txnId,
+      date: date ?? this.date,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (vaultId.present) {
+      map['vault_id'] = Variable<String>(vaultId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<String>(
+          $SplitBillsTable.$converteramount.toSql(amount.value));
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (txnId.present) {
+      map['txn_id'] = Variable<String>(txnId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<int>(date.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SplitBillsCompanion(')
+          ..write('id: $id, ')
+          ..write('vaultId: $vaultId, ')
+          ..write('title: $title, ')
+          ..write('amount: $amount, ')
+          ..write('accountId: $accountId, ')
+          ..write('txnId: $txnId, ')
+          ..write('date: $date, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -14287,6 +14805,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SipInstalmentsTable sipInstalments = $SipInstalmentsTable(this);
   late final $CategoryRulesTable categoryRules = $CategoryRulesTable(this);
   late final $TransfersTable transfers = $TransfersTable(this);
+  late final $SplitBillsTable splitBills = $SplitBillsTable(this);
   late final TransactionDao transactionDao =
       TransactionDao(this as AppDatabase);
   late final CategoryDao categoryDao = CategoryDao(this as AppDatabase);
@@ -14312,6 +14831,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final CategoryRuleDao categoryRuleDao =
       CategoryRuleDao(this as AppDatabase);
   late final TransferDao transferDao = TransferDao(this as AppDatabase);
+  late final SplitBillDao splitBillDao = SplitBillDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -14345,7 +14865,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         sipPlans,
         sipInstalments,
         categoryRules,
-        transfers
+        transfers,
+        splitBills
       ];
 }
 
@@ -23452,6 +23973,7 @@ typedef $$TransfersTableCreateCompanionBuilder = TransfersCompanion Function({
   required int createdAt,
   Value<int?> updatedAt,
   Value<bool> cleared,
+  Value<String?> splitBillId,
   Value<int> rowid,
 });
 typedef $$TransfersTableUpdateCompanionBuilder = TransfersCompanion Function({
@@ -23465,6 +23987,7 @@ typedef $$TransfersTableUpdateCompanionBuilder = TransfersCompanion Function({
   Value<int> createdAt,
   Value<int?> updatedAt,
   Value<bool> cleared,
+  Value<String?> splitBillId,
   Value<int> rowid,
 });
 
@@ -23508,6 +24031,9 @@ class $$TransfersTableFilterComposer
 
   ColumnFilters<bool> get cleared => $composableBuilder(
       column: $table.cleared, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get splitBillId => $composableBuilder(
+      column: $table.splitBillId, builder: (column) => ColumnFilters(column));
 }
 
 class $$TransfersTableOrderingComposer
@@ -23549,6 +24075,9 @@ class $$TransfersTableOrderingComposer
 
   ColumnOrderings<bool> get cleared => $composableBuilder(
       column: $table.cleared, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get splitBillId => $composableBuilder(
+      column: $table.splitBillId, builder: (column) => ColumnOrderings(column));
 }
 
 class $$TransfersTableAnnotationComposer
@@ -23589,6 +24118,9 @@ class $$TransfersTableAnnotationComposer
 
   GeneratedColumn<bool> get cleared =>
       $composableBuilder(column: $table.cleared, builder: (column) => column);
+
+  GeneratedColumn<String> get splitBillId => $composableBuilder(
+      column: $table.splitBillId, builder: (column) => column);
 }
 
 class $$TransfersTableTableManager extends RootTableManager<
@@ -23624,6 +24156,7 @@ class $$TransfersTableTableManager extends RootTableManager<
             Value<int> createdAt = const Value.absent(),
             Value<int?> updatedAt = const Value.absent(),
             Value<bool> cleared = const Value.absent(),
+            Value<String?> splitBillId = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               TransfersCompanion(
@@ -23637,6 +24170,7 @@ class $$TransfersTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             cleared: cleared,
+            splitBillId: splitBillId,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -23650,6 +24184,7 @@ class $$TransfersTableTableManager extends RootTableManager<
             required int createdAt,
             Value<int?> updatedAt = const Value.absent(),
             Value<bool> cleared = const Value.absent(),
+            Value<String?> splitBillId = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               TransfersCompanion.insert(
@@ -23663,6 +24198,7 @@ class $$TransfersTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             cleared: cleared,
+            splitBillId: splitBillId,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -23683,6 +24219,239 @@ typedef $$TransfersTableProcessedTableManager = ProcessedTableManager<
     $$TransfersTableUpdateCompanionBuilder,
     (TransferRow, BaseReferences<_$AppDatabase, $TransfersTable, TransferRow>),
     TransferRow,
+    PrefetchHooks Function()>;
+typedef $$SplitBillsTableCreateCompanionBuilder = SplitBillsCompanion Function({
+  required String id,
+  required String vaultId,
+  required String title,
+  required Decimal amount,
+  required String accountId,
+  required String txnId,
+  required int date,
+  required int createdAt,
+  Value<int?> updatedAt,
+  Value<int> rowid,
+});
+typedef $$SplitBillsTableUpdateCompanionBuilder = SplitBillsCompanion Function({
+  Value<String> id,
+  Value<String> vaultId,
+  Value<String> title,
+  Value<Decimal> amount,
+  Value<String> accountId,
+  Value<String> txnId,
+  Value<int> date,
+  Value<int> createdAt,
+  Value<int?> updatedAt,
+  Value<int> rowid,
+});
+
+class $$SplitBillsTableFilterComposer
+    extends Composer<_$AppDatabase, $SplitBillsTable> {
+  $$SplitBillsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get vaultId => $composableBuilder(
+      column: $table.vaultId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amount =>
+      $composableBuilder(
+          column: $table.amount,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get accountId => $composableBuilder(
+      column: $table.accountId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get txnId => $composableBuilder(
+      column: $table.txnId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$SplitBillsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SplitBillsTable> {
+  $$SplitBillsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get vaultId => $composableBuilder(
+      column: $table.vaultId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get amount => $composableBuilder(
+      column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get accountId => $composableBuilder(
+      column: $table.accountId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get txnId => $composableBuilder(
+      column: $table.txnId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get date => $composableBuilder(
+      column: $table.date, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$SplitBillsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SplitBillsTable> {
+  $$SplitBillsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get vaultId =>
+      $composableBuilder(column: $table.vaultId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get txnId =>
+      $composableBuilder(column: $table.txnId, builder: (column) => column);
+
+  GeneratedColumn<int> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SplitBillsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $SplitBillsTable,
+    SplitBillRow,
+    $$SplitBillsTableFilterComposer,
+    $$SplitBillsTableOrderingComposer,
+    $$SplitBillsTableAnnotationComposer,
+    $$SplitBillsTableCreateCompanionBuilder,
+    $$SplitBillsTableUpdateCompanionBuilder,
+    (
+      SplitBillRow,
+      BaseReferences<_$AppDatabase, $SplitBillsTable, SplitBillRow>
+    ),
+    SplitBillRow,
+    PrefetchHooks Function()> {
+  $$SplitBillsTableTableManager(_$AppDatabase db, $SplitBillsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SplitBillsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SplitBillsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SplitBillsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> vaultId = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<Decimal> amount = const Value.absent(),
+            Value<String> accountId = const Value.absent(),
+            Value<String> txnId = const Value.absent(),
+            Value<int> date = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+            Value<int?> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SplitBillsCompanion(
+            id: id,
+            vaultId: vaultId,
+            title: title,
+            amount: amount,
+            accountId: accountId,
+            txnId: txnId,
+            date: date,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String vaultId,
+            required String title,
+            required Decimal amount,
+            required String accountId,
+            required String txnId,
+            required int date,
+            required int createdAt,
+            Value<int?> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              SplitBillsCompanion.insert(
+            id: id,
+            vaultId: vaultId,
+            title: title,
+            amount: amount,
+            accountId: accountId,
+            txnId: txnId,
+            date: date,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$SplitBillsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $SplitBillsTable,
+    SplitBillRow,
+    $$SplitBillsTableFilterComposer,
+    $$SplitBillsTableOrderingComposer,
+    $$SplitBillsTableAnnotationComposer,
+    $$SplitBillsTableCreateCompanionBuilder,
+    $$SplitBillsTableUpdateCompanionBuilder,
+    (
+      SplitBillRow,
+      BaseReferences<_$AppDatabase, $SplitBillsTable, SplitBillRow>
+    ),
+    SplitBillRow,
     PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
@@ -23748,4 +24517,6 @@ class $AppDatabaseManager {
       $$CategoryRulesTableTableManager(_db, _db.categoryRules);
   $$TransfersTableTableManager get transfers =>
       $$TransfersTableTableManager(_db, _db.transfers);
+  $$SplitBillsTableTableManager get splitBills =>
+      $$SplitBillsTableTableManager(_db, _db.splitBills);
 }

@@ -17,6 +17,9 @@ import 'package:khazana_domain/entities/category.dart';
 import 'package:khazana_domain/entities/transaction.dart';
 import 'package:khazana_domain/entities/transfer.dart';
 import '../../../presentation/data_gate.dart';
+import '../../lending/screens/people_screen.dart' show openMoneyWithPeople;
+import '../../lending/screens/split_screen.dart' show SplitArgs;
+import '../../lending/split_providers.dart';
 import '../../accounts/providers/account_providers.dart';
 import '../../accounts/providers/transfer_providers.dart';
 import '../../accounts/services/ledger_writer.dart';
@@ -336,6 +339,7 @@ class _Ledger extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recurring = ref.watch(recurringIncomeByIdProvider);
+    final bills = ref.watch(splitBillListProvider).valueOrNull ?? const [];
     return ListView.builder(
       padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: 128),
       itemCount: rows.length,
@@ -348,12 +352,17 @@ class _Ledger extends ConsumerWidget {
             category: categories[txn.categoryId],
             onDelete: () =>
                 ref.read(transactionListProvider.notifier).remove(txn.id),
-            onTap: () => context.push(Routes.editTransaction, extra: txn),
+            onTap: () => openTransaction(context, txn, bills),
+            deleteNote: bills.any((b) => b.txnId == txn.id)
+                ? splitDeleteNote
+                : null,
             recurring: recurring[txn.id],
           ),
           _TransferRow(:final transfer) => _TransferTile(
             transfer: transfer,
-            onTap: () => context.push(Routes.editTransfer, extra: transfer),
+            bill: bills
+                .where((b) => b.id == transfer.splitBillId)
+                .firstOrNull,
           ),
         };
       },
@@ -445,6 +454,19 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
+/// Opens a transaction for editing: the whole bill when it is your share of a
+/// split one, so its parts cannot drift apart.
+void openTransaction(BuildContext context, Txn txn, List<SplitBill> bills) {
+  final bill = bills.where((b) => b.txnId == txn.id).firstOrNull;
+  bill == null
+      ? context.push(Routes.editTransaction, extra: txn)
+      : context.push(Routes.splitBill, extra: SplitArgs(editing: bill));
+}
+
+const splitDeleteNote =
+    'This is your share of a split bill. Deleting it removes the whole bill, '
+    'including what your friends owe for it.';
+
 /// Shared date formatter for transaction rows.
 String formatTxnDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
 
@@ -457,10 +479,12 @@ bool isIncome(Txn t) => t.type == TxnType.income;
 /// A transfer in the ledger: "HDFC Savings to Cash", in neutral ink because no
 /// money was earned or spent. Tap to correct or delete it.
 class _TransferTile extends ConsumerWidget {
-  const _TransferTile({required this.transfer, required this.onTap});
+  const _TransferTile({required this.transfer, this.bill});
 
   final Transfer transfer;
-  final VoidCallback onTap;
+
+  /// The split bill this is a friend's share of, if it is one.
+  final SplitBill? bill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -473,19 +497,37 @@ class _TransferTile extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final from = name(transfer.fromAccountId);
     final to = name(transfer.toAccountId);
+    bool person(String id) => accounts.any((a) => a.id == id && a.isPerson);
+    final lent = person(transfer.toAccountId);
+    final back = person(transfer.fromAccountId);
+    final title = bill != null
+        ? "$to's share"
+        : lent
+        ? 'Lent to $to'
+        : back
+        ? 'Got back from $from'
+        : '$from to $to';
     final sub = [
       if (transfer.note?.isNotEmpty == true) transfer.note!,
-      'Transfer',
+      bill != null
+          ? 'Split bill'
+          : lent || back
+          ? (lent ? from : to)
+          : 'Transfer',
       formatTxnDate(transfer.date),
     ].join(' · ');
 
     return Semantics(
       button: true,
-      label: 'Transfer, ${Money.toWords(transfer.amount)}, from $from to $to, '
-          '${formatTxnDate(transfer.date)}',
+      label: lent || back
+          ? '$title, ${Money.toWords(transfer.amount)}, $sub'
+          : 'Transfer, ${Money.toWords(transfer.amount)}, from $from to $to, '
+                '${formatTxnDate(transfer.date)}',
       excludeSemantics: true,
       child: InkWell(
-        onTap: onTap,
+        onTap: () => lent || back
+            ? openMoneyWithPeople(context, transfer, bill)
+            : context.push(Routes.editTransfer, extra: transfer),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           child: Row(
@@ -497,7 +539,10 @@ class _TransferTile extends ConsumerWidget {
                   color: scheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.swap_horiz_rounded,
+                child: Icon(
+                    lent || back
+                        ? Icons.handshake_outlined
+                        : Icons.swap_horiz_rounded,
                     size: 20, color: scheme.onSurface),
               ),
               const SizedBox(width: 12),
@@ -506,7 +551,7 @@ class _TransferTile extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$from to $to',
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

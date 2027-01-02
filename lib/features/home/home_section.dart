@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_tokens.dart';
+import '../lending/widgets/people_cards.dart';
 import 'widgets/balance_hero.dart';
 import 'widgets/budget_ring_card.dart';
 import 'widgets/entrance.dart';
@@ -53,6 +54,7 @@ class HomeSheetContent extends StatelessWidget {
         SizedBox(height: AppSpacing.xl),
         Entrance(order: 1, child: WalletStack()),
         gap,
+        ToGetBackCard(),
         Entrance(order: 2, child: TodayFlowCard()),
         SizedBox(height: AppSpacing.md),
         Entrance(order: 2, child: WeekFlowCard()),
