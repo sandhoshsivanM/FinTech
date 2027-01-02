@@ -249,6 +249,34 @@ class Transfers extends Table {
   IntColumn get updatedAt => integer().nullable()();
   BoolColumn get cleared => boolean().withDefault(const Constant(false))();
 
+  /// The split bill this is one person's share of (schema v15); null for an
+  /// ordinary transfer.
+  TextColumn get splitBillId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A bill you paid and split with friends (schema v15). Only what the bill
+/// itself knows: your own share is the transaction [txnId], and each friend's
+/// share is a transfer carrying this id, so the amounts live in one place.
+@DataClassName('SplitBillRow')
+class SplitBills extends Table {
+  TextColumn get id => text()();
+  TextColumn get vaultId => text()();
+  TextColumn get title => text()();
+
+  /// The whole bill, which is what the bank alert shows.
+  TextColumn get amount => text().map(const DecimalConverter())();
+  TextColumn get accountId => text()();
+
+  /// The id of your own share. Kept even when you had no share (so no such
+  /// transaction exists), because a captured payment is undone by this id.
+  TextColumn get txnId => text()();
+  IntColumn get date => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -13,6 +13,7 @@ import 'package:khazana/features/accounts/screens/add_transfer_screen.dart';
 import 'package:khazana/features/accounts/services/ledger_writer.dart';
 import 'package:khazana/features/budget/providers/budget_providers.dart';
 import 'package:khazana/features/capture/providers/capture_providers.dart';
+import 'package:khazana/features/lending/split_providers.dart';
 import 'package:khazana/features/transactions/providers/category_providers.dart';
 import 'package:khazana/features/transactions/providers/transaction_providers.dart';
 import 'package:khazana/features/transactions/screens/transactions_screen.dart';
@@ -35,6 +36,8 @@ class _FakeActions extends TransferActions {
     required DateTime date,
     String? note,
     Transfer? editing,
+    Txn? replacing,
+    String? splitBillId,
   }) async {
     TransferActions.validate(amount, fromAccountId, toAccountId);
     saved.add((amount, fromAccountId, toAccountId));
@@ -155,6 +158,7 @@ void main() {
         overrides: [
           ...base(),
           transferListProvider.overrideWith((ref) => Stream.value([tf])),
+          splitBillListProvider.overrideWith((ref) => Stream.value(const [])),
           transactionListProvider.overrideWith(
             (ref) => _FixedTxns(TransactionData([spend])),
           ),
@@ -173,5 +177,70 @@ void main() {
     expect(find.text(Money.format(Decimal.parse('2000'))), findsOneWidget);
     // The day's net is the expense alone: the transfer is not spending.
     expect(find.text(Money.format(Decimal.parse('-100'))), findsOneWidget);
+  });
+
+  testWidgets('Activity says who a loan or a share of a bill is with', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    Transfer move(String id, String from, String to, {String? bill}) =>
+        Transfer(
+          id: id,
+          vaultId: vault,
+          amount: Decimal.parse('500'),
+          fromAccountId: from,
+          toAccountId: to,
+          date: now,
+          createdAt: now,
+          splitBillId: bill,
+        );
+    final ravi = Account(
+      id: 'ravi',
+      vaultId: vault,
+      name: 'Ravi',
+      type: AccountType.asset,
+      subtype: 'receivable',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...base(),
+          accountListProvider.overrideWith((ref) => Stream.value([bank, ravi])),
+          transferListProvider.overrideWith(
+            (ref) => Stream.value([
+              move('a', 'bank', 'ravi'),
+              move('b', 'ravi', 'bank'),
+              move('c', 'bank', 'ravi', bill: 'dinner'),
+            ]),
+          ),
+          splitBillListProvider.overrideWith(
+            (ref) => Stream.value([
+              SplitBill(
+                id: 'dinner',
+                title: 'Dinner',
+                amount: Decimal.parse('1000'),
+                accountId: 'bank',
+                txnId: 't1',
+                date: now,
+                createdAt: now,
+              ),
+            ]),
+          ),
+          transactionListProvider.overrideWith(
+            (ref) => _FixedTxns(const TransactionData([])),
+          ),
+          categoryListProvider.overrideWith((ref) => Stream.value(const [])),
+          budgetListProvider.overrideWith((ref) => Stream.value(const [])),
+          pendingCaptureListProvider.overrideWith(
+            (ref) => Stream.value(const []),
+          ),
+        ],
+        child: const MaterialApp(home: TransactionsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Lent to Ravi'), findsOneWidget);
+    expect(find.text('Got back from Ravi'), findsOneWidget);
+    expect(find.text("Ravi's share"), findsOneWidget);
   });
 }

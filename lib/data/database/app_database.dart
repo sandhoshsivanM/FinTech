@@ -21,6 +21,7 @@ import 'posting_dao.dart';
 import 'recurring_dao.dart';
 import 'sip_dao.dart';
 import 'snapshot_dao.dart';
+import 'split_bill_dao.dart';
 import 'transaction_dao.dart';
 import 'transfer_dao.dart';
 import 'vault_executor.dart';
@@ -63,6 +64,7 @@ part 'app_database.g.dart';
     SipInstalments,
     CategoryRules,
     Transfers,
+    SplitBills,
   ],
   daos: [
     TransactionDao,
@@ -84,6 +86,7 @@ part 'app_database.g.dart';
     SipDao,
     CategoryRuleDao,
     TransferDao,
+    SplitBillDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -99,7 +102,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -230,6 +233,16 @@ class AppDatabase extends _$AppDatabase {
               variables: [Variable.withString(transfers.actualTableName)],
             ).getSingleOrNull();
             if (exists == null) await m.createTable(transfers);
+          }
+          // v15: bills split with friends. One new table and one nullable
+          // column, so existing transfers stay ordinary transfers.
+          if (from < 15) {
+            final exists = await customSelect(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+              variables: [Variable.withString(splitBills.actualTableName)],
+            ).getSingleOrNull();
+            if (exists == null) await m.createTable(splitBills);
+            await _addColumnIfMissing(m, transfers, transfers.splitBillId);
           }
         },
       );
@@ -467,6 +480,11 @@ class AppDatabase extends _$AppDatabase {
       await delete(postings).go();
       // Transfers are entries like transactions; their postings went above.
       await delete(transfers).go();
+      await delete(splitBills).go();
+      // People who owe you are accounts, but unlike a bank account the name on
+      // one is a real person's, so they are erased with the loans.
+      await (delete(accounts)..where((a) => a.subtype.equals('receivable')))
+          .go();
       await delete(pendingCaptures).go();
       // Masked account suffixes are identifying, so the links go too — unlike
       // the chart of accounts, they are learned from the user's own messages.

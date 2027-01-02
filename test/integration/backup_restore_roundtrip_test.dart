@@ -73,6 +73,15 @@ void main() {
           createdAt: now,
           merchant: Value(merchant),
         ));
+    await db.into(db.splitBills).insert(SplitBillsCompanion.insert(
+        id: 'b1',
+        vaultId: vault,
+        title: 'Dinner',
+        amount: d('3000'),
+        accountId: 'a1',
+        txnId: 't1',
+        date: now,
+        createdAt: now));
     await db.close();
     return path;
   }
@@ -115,6 +124,8 @@ void main() {
     expect(rows, hasLength(1));
     expect(rows.single.id, 't1');
     expect(rows.single.merchant, 'Blue Tokai');
+    expect((await restored.select(restored.splitBills).get()).single.amount,
+        d('3000'));
     expect(rows.single.amount, d('1250.75'),
         reason: 'money must survive the round trip exactly — it is Decimal, '
             'and a backup that rounds is worse than no backup');

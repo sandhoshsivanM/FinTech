@@ -13,8 +13,8 @@ class _Action {
   final bool primary;
 }
 
-/// The round shortcut buttons under the balance: the same four as the web
-/// client, with Transfer third.
+/// The round shortcut buttons under the balance. Lend opens the people who owe
+/// you, where a bill can be split too.
 const _actions = [
   _Action(
     'Expense',
@@ -24,6 +24,7 @@ const _actions = [
   ),
   _Action('Income', Icons.add_rounded, '${Routes.addTransaction}?type=income'),
   _Action('Transfer', Icons.swap_horiz_rounded, Routes.addTransfer),
+  _Action('Lend', Icons.handshake_outlined, Routes.people),
   _Action('Import', Icons.file_download_outlined, Routes.bankImport),
 ];
 

@@ -164,6 +164,10 @@ const routesWithOwnPrimaryAction = <String>{
   // + covered most of "Save transfer" once an error line pushed it down.
   Routes.addTransfer,
   Routes.editTransfer,
+  Routes.people,
+  Routes.person,
+  Routes.loan,
+  Routes.splitBill,
   Routes.investmentsAddLot,
   Routes.investmentsAddSip,
 };

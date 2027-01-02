@@ -104,6 +104,26 @@ class AccountLedger {
     return balances;
   }
 
+  /// Money other people owe you: live `receivable` accounts ("Saravana") with
+  /// something outstanding, largest first. The twin of the web's
+  /// `receivables`.
+  ///
+  /// Lending is a transfer from a bank or cash account into one of these, and
+  /// being paid back is the reverse, so a loan is never counted as spending.
+  List<({Account account, Decimal balance})> receivables(
+    List<Account> accounts,
+    List<Posting> postings,
+  ) {
+    final balances = accountBalances(accounts, postings);
+    return [
+      for (final a in accounts)
+        if (a.isPerson &&
+            !a.archived &&
+            (balances[a.id] ?? Decimal.zero) > Decimal.zero)
+          (account: a, balance: balances[a.id]!),
+    ]..sort((a, b) => b.balance.compareTo(a.balance));
+  }
+
   /// Net worth from the chart of accounts alone: Σ debit-signed balance over
   /// asset + liability accounts (liabilities are credit-normal ⇒ negative ⇒
   /// they subtract). Income/expense/equity are nominal and excluded.

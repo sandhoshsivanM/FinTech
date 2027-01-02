@@ -19,6 +19,7 @@ class TransactionTile extends StatelessWidget {
     this.onDelete,
     this.onTap,
     this.recurring,
+    this.deleteNote,
     super.key,
   });
 
@@ -32,12 +33,15 @@ class TransactionTile extends StatelessWidget {
   /// Set when this income is part of a monthly pattern (a salary, rent).
   final RecurringIncomeKind? recurring;
 
+  /// What deleting it also takes away, when that is more than this entry.
+  final String? deleteNote;
+
   Future<bool> _confirm(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete transaction?'),
-        content: const Text('This removes it from your ledger.'),
+        content: Text(deleteNote ?? 'This removes it from your ledger.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

@@ -16,6 +16,9 @@ import '../../features/investments/screens/sips_screen.dart';
 import '../../features/investments/screens/investments_screen.dart';
 import '../../features/investments/screens/analytics_screen.dart';
 import '../../features/investments/screens/portfolio_breakdown_screen.dart';
+import '../../features/lending/screens/loan_screen.dart';
+import '../../features/lending/screens/people_screen.dart';
+import '../../features/lending/screens/split_screen.dart';
 import '../../features/liabilities/screens/liabilities_screen.dart';
 import '../../features/reports/screens/dashboard_screen.dart';
 import '../../features/reports/screens/reports_screen.dart';
@@ -68,6 +71,10 @@ abstract final class Routes {
   static const score = '/app/score';
   static const bankImport = '/app/import/bank';
   static const accounts = '/app/accounts';
+  static const people = '/app/accounts/people';
+  static const person = '/app/accounts/people/person';
+  static const loan = '/app/accounts/people/loan';
+  static const splitBill = '/app/accounts/people/split';
   static const recurring = '/app/recurring';
   static const captureInbox = '/app/capture';
   static const calendar = '/app/calendar';
@@ -273,7 +280,44 @@ final routerProvider = Provider<GoRouter>((ref) {
           // No child routes: score category detail is disclosure in place.
           _tab(Routes.score, const ScoreScreen()),
           _tab(Routes.bankImport, const BankImportScreen()),
-          _tab(Routes.accounts, const AccountsScreen()),
+          _tab(
+            Routes.accounts,
+            const AccountsScreen(),
+            children: [
+              GoRoute(
+                path: 'people',
+                builder: (context, state) => const PeopleScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'person',
+                    builder: (context, state) => PersonScreen(
+                      personId: state.uri.queryParameters['id'] ?? '',
+                    ),
+                  ),
+                  // `?id=` presets the person and `?back=1` means they paid
+                  // back; an entry being corrected travels as `extra`.
+                  GoRoute(
+                    path: 'loan',
+                    builder: (context, state) => LoanScreen(
+                      personId: state.uri.queryParameters['id'],
+                      back: state.uri.queryParameters['back'] == '1',
+                      args: state.extra is LoanArgs
+                          ? state.extra as LoanArgs
+                          : const LoanArgs(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'split',
+                    builder: (context, state) => SplitScreen(
+                      args: state.extra is SplitArgs
+                          ? state.extra as SplitArgs
+                          : const SplitArgs(),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
           _tab(Routes.recurring, const RecurringScreen()),
           _tab(Routes.captureInbox, const CaptureInboxScreen()),
           _tab(Routes.calendar, const CalendarLedgerScreen()),

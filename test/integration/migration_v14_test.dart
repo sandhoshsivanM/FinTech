@@ -47,7 +47,8 @@ void main() {
 
       final after = sql.sqlite3.open(file.path);
       expect(hasTransfers(after), isTrue);
-      expect(after.select('PRAGMA user_version').single.values.single, 14);
+      expect(after.select('PRAGMA user_version').single.values.single,
+          db.schemaVersion);
       after.dispose();
     },
   );

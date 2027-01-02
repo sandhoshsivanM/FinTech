@@ -35,6 +35,14 @@ abstract final class SectionHelp {
 
 /// Sections Flutter has that the web does not.
 const Map<String, HelpEntry> kFlutterOnlyHelp = {
+  'accounts.receivable': HelpEntry(
+    'People who owe you',
+    'Money you lent and friends\' shares of bills you paid, one line per person. Lending moves money from your account to them and getting it back moves it home, so it never counts as spending or income. It is not in your cash total until it comes back.',
+  ),
+  'lending.split': HelpEntry(
+    'Split a bill',
+    'For a bill you paid in full. Your own share is recorded as spending; each friend\'s share is added to what they owe you. Split it equally or type the amounts, which must add up to the bill. Record repayments on the person\'s page, in parts if need be.',
+  ),
   'dashboard.cashFlow': HelpEntry(
     'Cash flow',
     'Money in and money out for each of the last few months, side by side. The total beneath is what you kept across those months. Tap the card for the full cash-flow ledger.',
