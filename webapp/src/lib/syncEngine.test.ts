@@ -56,6 +56,8 @@ vi.mock('./db', () => {
 const { useApp } = await import('./store');
 const { putRecord, applyMutations, listRecords } = await import('./repo');
 const { deriveKey } = await import('./crypto');
+const { planSplitBill } = await import('@khazana/domain/splitBill');
+const { accountBalances } = await import('@khazana/domain/accountLedger');
 
 const PASS = 'a long shared sync phrase';
 const key = await deriveKey('1234', new Uint8Array(16));
@@ -160,5 +162,82 @@ describe('sync between two devices', () => {
     const r = await useApp.getState().syncWith([macFile]);
     expect(r.errors).toEqual([{ name: 'mac.khazana-sync', message: expect.stringMatching(/passphrase/) }]);
     expect(await types('goal')).toEqual([]);
+  });
+});
+
+describe('a split bill in the encrypted vault', () => {
+  const bank = { id: 'bank', vaultId: V, profileId: 'p1', name: 'HDFC', type: 'asset', subtype: 'bank', openingBalance: '5000' };
+  const ravi = { id: 'ravi', vaultId: V, profileId: 'p1', name: 'Ravi', type: 'asset', subtype: 'receivable', openingBalance: '0' };
+  const PARTS = ['splitBill', 'txn', 'transfer', 'posting'];
+  const counts = async () => Promise.all(PARTS.map(async (t) => (await types(t)).length));
+  const owed = () => {
+    const { accounts, postings } = useApp.getState();
+    return accountBalances(accounts, postings).get('ravi')?.toFixed(2);
+  };
+
+  async function withBill() {
+    await device('mac');
+    await putRecord(key, 'profile', V, 'p1', { id: 'p1', vaultId: V, name: 'Personal', kind: 'self', createdAt: 1 });
+    await putRecord(key, 'category', V, 'food', { id: 'food', vaultId: V, name: 'Food' });
+    await putRecord(key, 'account', V, 'bank', bank);
+    await putRecord(key, 'account', V, 'ravi', ravi);
+    await useApp.getState().reload();
+    const plan = planSplitBill(useApp.getState(), {
+      title: 'Dinner', amount: '300', date: 5, accountId: 'bank', myShare: '100', categoryId: 'food',
+      shares: [{ personId: 'ravi', amount: '200' }],
+    }, { now: 5, uid: () => crypto.randomUUID() });
+    await useApp.getState().putMany(plan.puts, plan.removes);
+  }
+
+  test('is written whole, belongs to the profile, and goes whole', async () => {
+    await withBill();
+    expect(await counts()).toEqual([1, 1, 1, 4]);
+    expect(useApp.getState().splitBills[0]).toMatchObject({ title: 'Dinner', amount: '300.00', profileId: 'p1' });
+    expect(owed()).toBe('200.00');
+    await useApp.getState().del('txn', useApp.getState().txns[0].id);
+    expect(await counts()).toEqual([0, 0, 0, 0]);
+    expect(owed()).toBe('0.00');
+  });
+
+  test('moves to another account whole', async () => {
+    await withBill();
+    await putRecord(key, 'account', V, 'icici', { ...bank, id: 'icici', name: 'ICICI', openingBalance: '0' });
+    await useApp.getState().reload();
+    await useApp.getState().reassignTxnAccounts('bank', 'icici');
+    const { accounts, postings, splitBills } = useApp.getState();
+    const balances = accountBalances(accounts, postings);
+    expect([balances.get('bank')!.toFixed(2), balances.get('icici')!.toFixed(2)]).toEqual(['5000.00', '-300.00']);
+    expect(splitBills[0].accountId).toBe('icici');
+    expect(owed()).toBe('200.00');
+  });
+
+  test('survives a backup and restore', async () => {
+    await withBill();
+    const file = await useApp.getState().exportBackup('1234');
+    await useApp.getState().del('splitBill', useApp.getState().splitBills[0].id);
+    expect(await counts()).toEqual([0, 0, 0, 0]);
+    await useApp.getState().importBackup(file, '1234');
+    expect(await counts()).toEqual([1, 1, 1, 4]);
+    expect(owed()).toBe('200.00');
+  });
+
+  test('reaches another device, and its delete comes back', async () => {
+    await withBill();
+    const macFile = (await useApp.getState().syncWith([])).own!;
+    const mac = snapshot();
+
+    mem.vaults.clear(); mem.records.clear(); mem.tombstones.clear();
+    await device('phone');
+    await useApp.getState().syncWith([macFile]);
+    await useApp.getState().reload();
+    expect(await counts()).toEqual([1, 1, 1, 4]);
+    expect(owed()).toBe('200.00');
+    await useApp.getState().del('transfer', useApp.getState().transfers[0].id);
+    const phoneFile = (await useApp.getState().syncWith([macFile])).own!;
+
+    restore(mac);
+    await device('mac');
+    await useApp.getState().syncWith([phoneFile, macFile]);
+    expect(await counts()).toEqual([0, 0, 0, 0]);
   });
 });

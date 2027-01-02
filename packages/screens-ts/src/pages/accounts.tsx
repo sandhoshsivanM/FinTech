@@ -16,7 +16,7 @@
  * APR and a term that an account row has nowhere to put.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Landmark, Wallet, Plus, Pencil, Trash2, Archive, ArrowRightLeft, X, HandCoins } from 'lucide-react';
+import { Landmark, Wallet, Plus, Pencil, Trash2, Archive, ArrowRightLeft, X, HandCoins, Split } from 'lucide-react';
 import Link from 'next/link';
 import { useApp, uid, cashAcctId } from '@khazana/screens/store';
 import Decimal from 'decimal.js';
@@ -364,12 +364,15 @@ function PeopleWhoOwe() {
             <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
           </div>
         ) : (
-          <button type="button" onClick={() => setOpen(true)} className={pill}>
-            <Plus size={14} className="mr-1" /> Add a person
-          </button>
+          <span className="flex flex-wrap gap-1.5">
+            <Link href="/split" className={pill}><Split size={14} className="mr-1" /> Split a bill</Link>
+            <button type="button" onClick={() => setOpen(true)} className={pill}>
+              <Plus size={14} className="mr-1" /> Add a person
+            </button>
+          </span>
         )}
         {people.length === 0 && !open && (
-          <p className="mt-2 fs-12 text-muted">Lent someone money? Record it here so it is not counted as spending.</p>
+          <p className="mt-2 fs-12 text-muted">Lent someone money, or paid a bill for friends? Record it here so it is not counted as your spending.</p>
         )}
       </div>
     </section>

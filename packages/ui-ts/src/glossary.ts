@@ -342,6 +342,10 @@ export const SECTION_HELP = {
     title: "People who owe you",
     body: "Money you lent, one line per person. Lending moves money from your account to them and getting it back moves it home, so it never counts as spending. It is not in your cash total, but it is still yours, so it stays in net worth.",
   },
+  "split.page": {
+    title: "Split a bill",
+    body: "For a bill you paid in full for yourself and friends. Only your share counts as spending. Each friend's share is added to what they owe you, and shows on Accounts until they pay it back.",
+  },
   "accounts.form": {
     title: "Add an account",
     body: "Name the account, choose Bank or Cash, and enter what it holds today. Transactions then move the balance from that starting point. Changing the balance later shifts the current balance by the same amount.",

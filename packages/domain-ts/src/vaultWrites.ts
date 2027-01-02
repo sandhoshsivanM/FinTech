@@ -10,8 +10,9 @@ import { D, ZERO } from './money';
 import {
   PROFILE_SCOPED, STORE, isSpending,
   type Account, type Budget, type Category, type Goal, type Holding, type ImportBatch, type Insurance,
-  type Liability, type NetWorthSnapshot, type Posting, type Profile, type RecurringRule, type Transfer, type Txn,
+  type Liability, type NetWorthSnapshot, type Posting, type Profile, type RecurringRule, type SplitBill, type Transfer, type Txn,
 } from './types';
+import { movedBillParts, withBillParts } from './splitBill';
 import { advance, materialize } from './recurrence';
 import { liquidBalance, postingsForEntry, postingsForTransfer } from './accountLedger';
 import { healthScore } from './health';
@@ -210,8 +211,14 @@ export function entryMutations(
   return [{ op: 'put', type, id: value.id, value: record }];
 }
 
-/** Deleting a transaction also drops the receipt it points at. */
-export function deleteMutations(state: { txns: Txn[] }, type: string, id: string): Mutation[] {
+type DeleteState = { txns: Txn[]; transfers?: Transfer[]; splitBills?: SplitBill[] };
+
+/** Deletes a record with whatever belongs to it: a receipt, or the rest of its split bill. */
+export const deleteMutations = (state: DeleteState, type: string, id: string): Mutation[] =>
+  withBillParts(state, type, id).flatMap((r) => removeMutations(state, r.type, r.id));
+
+/** Removes exactly this record. Deleting a transaction also drops the receipt it points at. */
+export function removeMutations(state: { txns: Txn[] }, type: string, id: string): Mutation[] {
   const out: Mutation[] = [{ op: 'delete', type, id }];
   if (type === STORE.txn) {
     const ref = state.txns.find((t) => t.id === id)?.attachmentRef;
@@ -222,7 +229,10 @@ export function deleteMutations(state: { txns: Txn[] }, type: string, id: string
 
 /** Moves every transaction on one account to another. */
 export function reassignMutations(
-  state: { vaultId: string; activeProfileId: string; txns: Txn[]; categories: Category[]; accounts: Account[] },
+  state: {
+    vaultId: string; activeProfileId: string; txns: Txn[]; categories: Category[]; accounts: Account[];
+    transfers?: Transfer[]; splitBills?: SplitBill[];
+  },
   fromAccountId: string, toAccountId: string,
 ): { mutations: Mutation[]; moved: number } {
   if (fromAccountId === toAccountId) return { mutations: [], moved: 0 };
@@ -234,6 +244,10 @@ export function reassignMutations(
     const next = { ...t, accountId: toAccountId };
     mutations.push({ op: 'put', type: STORE.txn, id: t.id, value: next });
     mutations.push(...entryAccountMutations(state.vaultId, t.profileId ?? state.activeProfileId, next, names, existing));
+  }
+  const bills = { transfers: state.transfers ?? [], splitBills: state.splitBills ?? [] };
+  for (const p of movedBillParts(bills, fromAccountId, toAccountId)) {
+    mutations.push({ op: 'put', type: p.type, id: p.value.id, value: p.value });
   }
   return { mutations, moved: moving.length };
 }
@@ -293,14 +307,22 @@ export function postRecurringOncePlan(
   ];
 }
 
+/** What undoing an import deletes, each record once. */
+export function importedRecords(batch: ImportBatch, state: DeleteState): { type: string; id: string }[] {
+  const refs = batch.created.flatMap((r) => withBillParts(state, r.type, r.id));
+  return [...new Map(refs.map((r) => [`${r.type} ${r.id}`, r])).values()];
+}
+
 /** Reversing an import: delete what the run created, keep the batch marked undone. */
 export function undoImportBatchPlan(
-  batch: ImportBatch, postings: Posting[],
+  batch: ImportBatch, postings: Posting[], state: DeleteState = { txns: [] },
 ): { mutations: Mutation[]; removed: number } | null {
   if (batch.undone) return null;
-  const mutations: Mutation[] = batch.created.map((r) => ({ op: 'delete', type: r.type, id: r.id }));
-  const gone = new Set(batch.created.map((r) => r.id));
-  const removed = batch.created.length + postings.filter((p) => gone.has(p.entryId)).length;
+  // An imported payment that was split since takes its whole bill with it.
+  const refs = importedRecords(batch, state);
+  const mutations: Mutation[] = refs.map((r) => ({ op: 'delete', type: r.type, id: r.id }));
+  const gone = new Set(refs.map((r) => r.id));
+  const removed = refs.length + postings.filter((p) => gone.has(p.entryId)).length;
   mutations.push({ op: 'put', type: STORE.importBatch, id: batch.id, value: { ...batch, undone: true } });
   return { mutations, removed };
 }

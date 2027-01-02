@@ -110,7 +110,7 @@ export function suggestCategory(
 }
 
 /** Same day, same amount, same direction — the import screen's duplicate test, loosened for a missing merchant. */
-function looksRecorded(p: ParsedNotification, at: number, txns: Txn[]): boolean {
+function looksRecorded(p: ParsedNotification, at: number, txns: Pick<Txn, 'type' | 'date' | 'amount'>[]): boolean {
   const day = localYmd(at);
   return txns.some((t) => t.type === p.type && localYmd(t.date) === day && D(t.amount).eq(p.amount));
 }
@@ -139,6 +139,8 @@ export async function planCaptures(
     categories: Category[];
     /** The user's category rules; consulted before history and the guess. */
     rules?: CategoryRule[];
+    /** Split bills, loans and transfers as the bank saw them (`bankMovements`). */
+    movements?: Pick<Txn, 'type' | 'date' | 'amount'>[];
     newId: () => string;
   },
 ): Promise<CapturePlan> {
@@ -167,7 +169,7 @@ export async function planCaptures(
     if (!categoryId) reasons.push('no_category');
     if (p.kind === 'refund') reasons.push('refund');
     if (p.kind === 'card_bill_payment') reasons.push('card_bill_payment');
-    if (looksRecorded(p, at, ctx.txns)) reasons.push('possible_duplicate');
+    if (looksRecorded(p, at, [...ctx.txns, ...(ctx.movements ?? [])])) reasons.push('possible_duplicate');
 
     captures.push({
       id: ctx.newId(),

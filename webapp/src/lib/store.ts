@@ -24,7 +24,7 @@ import {
   type Budget, type Category, type Goal, type Holding, type Liability,
   type RecurringRule, type Txn, type Profile, type ProfileKind, type Insurance, type NetWorthSnapshot,
   type ImportBatch, type HoldingLot,
-  type Account, type Posting, type Transfer, type PendingCapture,
+  type Account, type Posting, type Transfer, type SplitBill, type PendingCapture,
   type WatchItem, type Dividend, type Alert, type FxRate,
 } from '@khazana/domain/types';
 import type { AllocationTargetRecord } from '@khazana/domain/allocation';
@@ -41,7 +41,8 @@ import { uid, cashAcctId, DEFAULT_CATEGORIES } from '@khazana/screens/lib/storeH
 import { LAST_ACCOUNT_KEY } from '@khazana/screens/lib/prefs';
 import type { ThemeChoice, AccentName, KhazanaStore } from '@khazana/screens/store';
 import { ACCENTS, readingVars, type FontFamily, type TextSize } from '@khazana/domain/appearance';
-import { contraAccountFor, supersedeMutations as supersede } from '@khazana/domain/vaultWrites';
+import { contraAccountFor, importedRecords, supersedeMutations as supersede } from '@khazana/domain/vaultWrites';
+import { bankMovements, movedBillParts, withBillParts } from '@khazana/domain/splitBill';
 
 // Definitions live in @khazana/screens so the shared screens and this store
 // cannot disagree; re-exported because the rest of the app imports them here.
@@ -165,6 +166,27 @@ export async function repairPostings(key: CryptoKey, vaultId: string): Promise<v
 
 // Canonical in @khazana/domain (vaultWrites.ts); see there for why changing an entry's kind retires the old record.
 export const supersedeMutations = supersede;
+
+/** Everything that goes when exactly this record is deleted. */
+function recordDeletion(txns: Txn[], type: string, id: string): Mutation[] {
+  const out: Mutation[] = [{ op: 'delete', type, id }];
+  // Drop an entry's postings alongside it. Both transactions and transfers
+  // own two deterministically-named legs; orphaned legs would keep moving
+  // account balances for a record that no longer exists.
+  if (type === STORE.txn || type === STORE.transfer) {
+    out.push(
+      { op: 'delete', type: STORE.posting, id: `${id}:dr` },
+      { op: 'delete', type: STORE.posting, id: `${id}:cr` },
+    );
+  }
+  // A receipt outlives nothing. Left behind it is unreachable, still counted
+  // against storage, and still inflating every future backup.
+  if (type === STORE.txn) {
+    const ref = txns.find((t) => t.id === id)?.attachmentRef;
+    if (ref) out.push({ op: 'delete', type: STORE.attachment, id: ref });
+  }
+  return out;
+}
 
 /** Ids already in the chart of accounts, as a set the mutation builders mutate. */
 const accountIdSet = (state: { accounts: Account[] }) => new Set(state.accounts.map((a) => a.id));
@@ -395,6 +417,7 @@ interface Data {
   alerts: Alert[];
   sipPlans: SipPlan[];
   sipInstalments: SipInstalment[];
+  splitBills: SplitBill[];
   allocationTargets: AllocationTargetRecord[];
   /** Vault-wide, like categories. */
   categoryRules: CategoryRule[];
@@ -425,7 +448,7 @@ const emptyData: Data = {
   liabilities: [], recurring: [], insurances: [], snapshots: [], importBatches: [], lots: [],
   accounts: [], postings: [], transfers: [], pendingCaptures: [],
   watchlist: [], dividends: [], alerts: [], unreadableRecords: [], attachmentIds: [],
-  fxRates: [], sipPlans: [], sipInstalments: [], allocationTargets: [], categoryRules: [],
+  fxRates: [], sipPlans: [], sipInstalments: [], allocationTargets: [], categoryRules: [], splitBills: [],
 };
 
 interface AppState extends Data {
@@ -481,7 +504,10 @@ interface AppState extends Data {
   reload: () => Promise<void>;
   put: (type: string, value: { id: string } & Record<string, unknown>) => Promise<void>;
   /** Many records as one atomic batch and one reload. See `putMany` below. */
-  putMany: (entries: { type: string; value: { id: string } & Record<string, unknown> }[]) => Promise<void>;
+  putMany: (
+    entries: { type: string; value: { id: string } & Record<string, unknown> }[],
+    removes?: { type: string; id: string }[],
+  ) => Promise<void>;
   del: (type: string, id: string) => Promise<void>;
   /**
    * Parses bank messages into review-inbox drafts. The text is never stored;
@@ -1050,7 +1076,7 @@ export const useApp = create<AppState>((set, get) => ({
     const [
       txnsAll, budgetsAll, goalsAll, holdingsAll, liabilitiesAll, recurringAll,
       insurancesAll, snapshotsAll, pendingAll, watchAll, dividendsAll, alertsAll,
-      transfersAll, batchesAll, lotsAll, sipPlansAll, sipInstalmentsAll, allocTargetsAll,
+      transfersAll, batchesAll, lotsAll, sipPlansAll, sipInstalmentsAll, allocTargetsAll, splitBillsAll,
     ] = await Promise.all([
         listRecordsShared<Txn>(key, STORE.txn, vaultId, failures),
         listRecordsShared<Budget>(key, STORE.budget, vaultId, failures),
@@ -1070,6 +1096,7 @@ export const useApp = create<AppState>((set, get) => ({
         listRecordsShared<SipPlan>(key, STORE.sipPlan, vaultId, failures),
         listRecordsShared<SipInstalment>(key, STORE.sipInstalment, vaultId, failures),
         listRecordsShared<AllocationTargetRecord>(key, STORE.allocationTarget, vaultId, failures),
+        listRecordsShared<SplitBill>(key, STORE.splitBill, vaultId, failures),
       ]);
 
     // Double-entry (v3): lazily backfill the active profile's chart of accounts
@@ -1128,6 +1155,7 @@ export const useApp = create<AppState>((set, get) => ({
       sipPlans: sipPlansAll.filter(inProfile).sort((a, b) => a.createdAt - b.createdAt),
       sipInstalments: sipInstalmentsAll.filter(inProfile).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
       allocationTargets: allocTargetsAll.filter(inProfile),
+      splitBills: splitBillsAll.filter(inProfile).sort((a, b) => b.date - a.date),
       // Not profile-filtered: a rule is about merchants, not whose money it is.
       categoryRules: (await listRecordsShared<CategoryRule>(key, STORE.categoryRule, vaultId, failures)).sort((a, b) => a.createdAt - b.createdAt),
       unreadableRecords: failures,
@@ -1153,13 +1181,16 @@ export const useApp = create<AppState>((set, get) => ({
    * therefore decrypted the vault five hundred times, and a failure partway
    * through left half a statement imported with no way to undo the rest.
    */
-  putMany: async (entries) => {
+  putMany: async (entries, removes = []) => {
     const { key, vaultId } = get();
-    if (!key || entries.length === 0) return;
+    if (!key || entries.length + removes.length === 0) return;
     // One shared account set across the batch, so a structural or per-category
     // expense account is created once rather than once per row.
     const existing = accountIdSet(get());
-    const mutations = entries.flatMap((e) => entryMutations(get(), e.type, e.value, existing));
+    const mutations = [
+      ...entries.flatMap((e) => entryMutations(get(), e.type, e.value, existing)),
+      ...removes.flatMap((r) => recordDeletion(get().txns, r.type, r.id)),
+    ];
     await applyMutations(key, vaultId, mutations);
     await get().reload();
   },
@@ -1171,23 +1202,9 @@ export const useApp = create<AppState>((set, get) => ({
       await get().reload();
       return;
     }
-    // Drop an entry's postings alongside it. Both transactions and transfers
-    // own two deterministically-named legs; orphaned legs would keep moving
-    // account balances for a record that no longer exists.
-    const mutations: Mutation[] = [{ op: 'delete', type, id }];
-    if (type === STORE.txn || type === STORE.transfer) {
-      mutations.push(
-        { op: 'delete', type: STORE.posting, id: `${id}:dr` },
-        { op: 'delete', type: STORE.posting, id: `${id}:cr` },
-      );
-    }
-    // A receipt outlives nothing. Left behind it is unreachable, still counted
-    // against storage, and still inflating every future backup.
-    if (type === STORE.txn) {
-      const ref = get().txns.find((t) => t.id === id)?.attachmentRef;
-      if (ref) mutations.push({ op: 'delete', type: STORE.attachment, id: ref });
-    }
-    await applyMutations(key, vaultId, mutations);
+    // Any part of a split bill takes the whole bill with it.
+    const { txns } = get();
+    await applyMutations(key, vaultId, withBillParts(get(), type, id).flatMap((r) => recordDeletion(txns, r.type, r.id)));
     await get().reload();
   },
 
@@ -1329,7 +1346,7 @@ export const useApp = create<AppState>((set, get) => ({
     const existing = await listRecords<PendingCapture>(key, STORE.pendingCapture, vaultId);
     const plan = await planCaptures(inputs, {
       vaultId, now, existing, txns: state.txns, categories: state.categories,
-      rules: state.categoryRules, newId: uid,
+      rules: state.categoryRules, movements: bankMovements(state), newId: uid,
     });
     const accounts = accountIdSet(state);
     const mutations: Mutation[] = [
@@ -1385,6 +1402,9 @@ export const useApp = create<AppState>((set, get) => ({
       await putRecord(key, STORE.txn, vaultId, t.id, next);
       await writeEntryPostings(key, vaultId, t.profileId ?? activeProfileId, next, names, existing);
     }
+    const state = get();
+    await applyMutations(key, vaultId, movedBillParts(state, fromAccountId, toAccountId)
+      .flatMap((p) => entryMutations(state, p.type, p.value, existing)));
     await get().reload();
     return moving.length;
   },
@@ -1515,14 +1535,16 @@ export const useApp = create<AppState>((set, get) => ({
     if (!batch || batch.undone) return 0;
 
     let removed = 0;
-    for (const rec of batch.created) {
+    // An imported payment that was split since takes its whole bill with it.
+    const created = importedRecords(batch, get());
+    for (const rec of created) {
       await deleteRecord(rec.type, rec.id);
       removed++;
     }
     // Postings are derived, so anything that belonged to a deleted entry has to
     // go with it or the ledger stops balancing.
     const postings = await listRecords<Posting>(key, STORE.posting, vaultId);
-    const goneIds = new Set(batch.created.map((r) => r.id));
+    const goneIds = new Set(created.map((r) => r.id));
     for (const p of postings) {
       if (goneIds.has(p.entryId)) { await deleteRecord(STORE.posting, p.id); removed++; }
     }

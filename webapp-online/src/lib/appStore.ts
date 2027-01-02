@@ -25,14 +25,15 @@ import {
 import {
   DEFAULT_PROFILE_ID, DEFAULT_VAULT_ID, buildSnapshot, defaultCategories, defaultProfile, deleteMutations,
   derivePostings, entryMutations, inProfile, linkGoalBalances, missingAccountMutations, postRecurringOncePlan,
-  processRecurringPlan, reassignMutations, undoImportBatchPlan, type EntityValue, type Mutation,
+  processRecurringPlan, reassignMutations, removeMutations, undoImportBatchPlan, type EntityValue, type Mutation,
 } from '@khazana/domain/vaultWrites';
 import {
   STORE, PROFILE_SCOPED,
   type Account, type Alert, type Budget, type Category, type Dividend, type FxRate, type Goal, type Holding,
   type HoldingLot, type ImportBatch, type Insurance, type Liability, type NetWorthSnapshot, type PendingCapture,
-  type Posting, type Profile, type ProfileKind, type RecurringRule, type Transfer, type WatchItem,
+  type Posting, type Profile, type ProfileKind, type RecurringRule, type SplitBill, type Transfer, type WatchItem,
 } from '@khazana/domain/types';
+import { bankMovements } from '@khazana/domain/splitBill';
 import type { AllocationTargetRecord } from '@khazana/domain/allocation';
 import type { CategoryRule } from '@khazana/domain/types';
 import type { SipInstalment, SipPlan } from '@khazana/domain/sip';
@@ -90,6 +91,7 @@ export interface AppData {
   alerts: Alert[];
   sipPlans: SipPlan[];
   sipInstalments: SipInstalment[];
+  splitBills: SplitBill[];
   allocationTargets: AllocationTargetRecord[];
   categoryRules: CategoryRule[];
   fxRates: FxRate[];
@@ -121,7 +123,7 @@ export interface AppState extends AppData {
   /** Like `reload`, but seeds nothing: used before the first sync, so a new device doesn't write defaults over another device's edits. */
   loadOnly: () => Promise<void>;
   put: (type: string, value: EntityValue) => Promise<void>;
-  putMany: (entries: { type: string; value: EntityValue }[]) => Promise<void>;
+  putMany: (entries: { type: string; value: EntityValue }[], removes?: { type: string; id: string }[]) => Promise<void>;
   del: (type: string, id: string) => Promise<void>;
   delMany: (entries: { type: string; id: string }[]) => Promise<void>;
   reassignTxnAccounts: (fromAccountId: string, toAccountId: string) => Promise<number>;
@@ -147,7 +149,7 @@ const emptyData = (): AppData => ({
   txns: [], categories: [], budgets: [], goals: [], holdings: [], liabilities: [], recurring: [], insurances: [],
   snapshots: [], importBatches: [], lots: [], accounts: [], postings: [], transfers: [], pendingCaptures: [],
   watchlist: [], dividends: [], alerts: [], fxRates: [],
-  sipPlans: [], sipInstalments: [], allocationTargets: [], categoryRules: [],
+  sipPlans: [], sipInstalments: [], allocationTargets: [], categoryRules: [], splitBills: [],
 });
 
 type Entity = EntityValue;
@@ -183,7 +185,7 @@ export function createAppStore(deps: AppDeps) {
     /** The planning view the domain builders read: the active profile's slice. */
     const planState = () => {
       const s = get();
-      return { vaultId: s.vaultId, activeProfileId: s.activeProfileId, txns: s.txns, transfers: s.transfers, categories: s.categories, accounts: s.accounts, recurring: s.recurring };
+      return { vaultId: s.vaultId, activeProfileId: s.activeProfileId, txns: s.txns, transfers: s.transfers, splitBills: s.splitBills, categories: s.categories, accounts: s.accounts, recurring: s.recurring };
     };
 
     async function readRecords(): Promise<LocalRecord[]> {
@@ -340,6 +342,7 @@ export function createAppStore(deps: AppDeps) {
         importBatches: mine(list<ImportBatch>(STORE.importBatch)).sort((a, b) => b.at - a.at),
         lots: mine(list<HoldingLot>(STORE.lot)).sort((a, b) => a.purchaseDate - b.purchaseDate),
         transfers: mine(transfersAll).sort((a, b) => b.date - a.date),
+        splitBills: mine(list<SplitBill>(STORE.splitBill)).sort((a, b) => b.date - a.date),
         pendingCaptures: mine(list<PendingCapture>(STORE.pendingCapture)),
         watchlist: mine(list<WatchItem>(STORE.watchItem)).sort((a, b) => b.addedAt - a.addedAt),
         dividends: mine(list<Dividend>(STORE.dividend)).sort((a, b) => b.payDate - a.payDate),
@@ -420,9 +423,12 @@ export function createAppStore(deps: AppDeps) {
       loadOnly: () => load(false),
 
       put: async (type, value) => writeAndReload(entryMutations(planState(), type, value, new Set(get().accounts.map((a) => a.id)))),
-      putMany: async (entries) => {
+      putMany: async (entries, removes = []) => {
         const existing = new Set(get().accounts.map((a) => a.id));
-        await writeAndReload(entries.flatMap((e) => entryMutations(planState(), e.type, e.value, existing)));
+        await writeAndReload([
+          ...entries.flatMap((e) => entryMutations(planState(), e.type, e.value, existing)),
+          ...removes.flatMap((r) => removeMutations(planState(), r.type, r.id)),
+        ]);
       },
       del: async (type, id) => writeAndReload(deleteMutations(planState(), type, id)),
       delMany: async (entries) => writeAndReload(entries.flatMap((e) => deleteMutations(planState(), e.type, e.id))),
@@ -452,7 +458,7 @@ export function createAppStore(deps: AppDeps) {
       undoImportBatch: async (batchId) => {
         const batch = get().importBatches.find((b) => b.id === batchId);
         if (!batch) return 0;
-        const plan = undoImportBatchPlan(batch, get().postings);
+        const plan = undoImportBatchPlan(batch, get().postings, planState());
         if (!plan) return 0;
         await writeAndReload(plan.mutations);
         return plan.removed;
@@ -473,7 +479,7 @@ export function createAppStore(deps: AppDeps) {
         const s = get();
         // Every capture, not just this profile's: a message already captured under another profile is a duplicate.
         const existing = list<PendingCapture>(STORE.pendingCapture);
-        const plan = await planCaptures(inputs, { vaultId: s.vaultId, now: t, existing, txns: s.txns, categories: s.categories, rules: s.categoryRules, newId: uid });
+        const plan = await planCaptures(inputs, { vaultId: s.vaultId, now: t, existing, txns: s.txns, categories: s.categories, rules: s.categoryRules, movements: bankMovements(s), newId: uid });
         const accounts = new Set(s.accounts.map((a) => a.id));
         const muts: Mutation[] = [
           ...plan.captures.flatMap((c) => entryMutations(planState(), STORE.pendingCapture, c as unknown as EntityValue, accounts)),
